@@ -26,6 +26,8 @@
     <string name="history_restore">Вернуть в строку поиска</string>
     <string name="search_yandex">Искать в Яндексе</string>
     <string name="search_google">Искать в Google</string>
+    <string name="brand_yandex">Яндекс</string>
+    <string name="brand_google">Google</string>
     <string name="nothing_found">Ничего не найдено</string>
     <string name="fav_nothing_found">В избранном ничего не найдено</string>
 

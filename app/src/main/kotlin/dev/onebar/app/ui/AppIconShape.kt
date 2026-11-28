@@ -22,11 +22,11 @@ internal val LocalIconShape = staticCompositionLocalOf { IconShape.SQUARE }
 
 private const val ICON_MASK_SIZE = 100
 
-internal fun isSystemIconShapeAvailable(): Boolean = systemIconMask() != null
+internal fun isSystemIconShapeAvailable(): Boolean = systemIconMask != null
 
-private fun systemIconMask(): AndroidPath? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
-    return runCatching {
+private val systemIconMask: AndroidPath? by lazy {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@lazy null
+    runCatching {
         AdaptiveIconDrawable(
             ColorDrawable(Color.TRANSPARENT),
             ColorDrawable(Color.TRANSPARENT),
@@ -37,7 +37,7 @@ private fun systemIconMask(): AndroidPath? {
 }
 
 internal fun appIconShape(option: IconShape): Shape = when (option) {
-    IconShape.SYSTEM -> systemIconMask()?.let(::SystemIconShape) ?: RectangleShape
+    IconShape.SYSTEM -> systemIconMask?.let(::SystemIconShape) ?: RectangleShape
     IconShape.SQUARE -> RoundedCornerShape(IconRadius)
     IconShape.CIRCLE -> CircleShape
     IconShape.SOFT_SQUARE -> RoundedCornerShape(percent = 30)

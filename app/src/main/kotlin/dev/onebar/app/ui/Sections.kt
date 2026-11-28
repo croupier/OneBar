@@ -563,7 +563,7 @@ private fun WebRow(
                 label = stringResource(R.string.search_yandex),
                 onClick = { onSearch(WebEngine.YANDEX) },
                 modifier = Modifier.testTag("swipe-action-yandex-$rowKey"),
-                caption = if (labels) "Яндекс" else null,
+                caption = if (labels) stringResource(R.string.brand_yandex) else null,
             )
             BrandBadge(
                 letter = "G",
@@ -572,7 +572,7 @@ private fun WebRow(
                 label = stringResource(R.string.search_google),
                 onClick = { onSearch(WebEngine.GOOGLE) },
                 modifier = Modifier.testTag("swipe-action-google-$rowKey"),
-                caption = if (labels) "Google" else null,
+                caption = if (labels) stringResource(R.string.brand_google) else null,
             )
         }
     }

@@ -330,7 +330,9 @@ fun ActionIcon(
 ) {
     ActionTile(
         plateBitmap = handler?.plateBitmap,
-        plateColor = handler?.plateColor,
+        // Без обработчика подложка всё равно нужна: иначе тайл нечем растягивать, и поведение
+        // расходится с брендовыми бейджами.
+        plateColor = handler?.plateColor ?: MaterialTheme.colorScheme.surfaceVariant,
         label = null,
         caption = caption,
         onClick = onClick,

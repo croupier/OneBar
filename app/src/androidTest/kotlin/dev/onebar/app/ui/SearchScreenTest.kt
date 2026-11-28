@@ -696,8 +696,8 @@ class SearchScreenTest {
         assertEquals(yandex, google, 1f)
         assertEquals(expandedHeight, actionHeight("swipe-action-yandex-web:maps"), 1f)
         assertEquals(expandedHeight, actionHeight("swipe-action-google-web:maps"), 1f)
-        ui.onNodeWithText("Яндекс").assertHeightIsAtLeast(18.dp)
-        ui.onNodeWithText("Google").assertHeightIsAtLeast(18.dp)
+        ui.onNodeWithText(str(R.string.brand_yandex)).assertHeightIsAtLeast(18.dp)
+        ui.onNodeWithText(str(R.string.brand_google)).assertHeightIsAtLeast(18.dp)
     }
 
     @Test

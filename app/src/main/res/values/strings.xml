@@ -26,6 +26,8 @@
     <string name="history_restore">Return to search field</string>
     <string name="search_yandex">Search in Yandex</string>
     <string name="search_google">Search in Google</string>
+    <string name="brand_yandex">Yandex</string>
+    <string name="brand_google">Google</string>
     <string name="nothing_found">Nothing found</string>
     <string name="fav_nothing_found">Nothing found in favorites</string>
 
