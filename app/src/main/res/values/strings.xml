@@ -12,6 +12,8 @@
     <string name="close">Close</string>
     <string name="favorites">Favorites</string>
     <string name="double_back_exit">Press Back twice to exit</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_open">Open</string>
 
     <!-- Sections -->
     <string name="caption_sms">SMS</string>
@@ -112,6 +114,8 @@
     <string name="settings_history_cleared_message">Search history cleared</string>
     <string name="settings_clear">Clear</string>
     <string name="settings_cancel">Cancel</string>
+    <string name="settings_check_updates">Check for updates</string>
+    <string name="settings_check_updates_info">Once a day OneBar asks GitHub whether a new release exists. The request is sent only after you turn this on and carries no device, search or contact data. The app never downloads or installs anything: it opens the release page and the user decides.</string>
     <string name="settings_about">About</string>
     <string name="settings_about_description">OneBar is a fast search across apps, contacts, and the web. Favorites, history, and suggestions are always close at hand.</string>
     <string name="settings_email">onebar@3406.ru</string>

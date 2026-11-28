@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.onebar.app.data.DefaultHistoryStore
+import dev.onebar.app.data.DefaultUpdateChecker
 import dev.onebar.app.data.IconShape
 import dev.onebar.app.data.KeyboardStartup
 import dev.onebar.app.data.LanguageOption
@@ -34,12 +37,14 @@ class SettingsActivity : AppCompatActivity() {
 
         val history = DefaultHistoryStore(applicationContext)
         val searchPreferences = (application as OneBarApplication).searchPreferencesStore
+        val updateChecker = DefaultUpdateChecker(applicationContext)
         enableEdgeToEdge()
         val appearanceStore = (application as OneBarApplication).appearanceStore
         val firstRunLanguage = intent.getBooleanExtra(EXTRA_FIRST_RUN_LANGUAGE, false) &&
             appearanceStore.requiresLanguageSelection
         setContent {
             val theme by appearanceStore.theme.collectAsStateWithLifecycle()
+            var checkUpdates by remember { mutableStateOf(updateChecker.checkEnabled) }
             val keyboardStartup by appearanceStore.keyboardStartup.collectAsStateWithLifecycle()
             val iconShape by appearanceStore.iconShape.collectAsStateWithLifecycle()
             val systemIconShapeAvailable = remember { isSystemIconShapeAvailable() }
@@ -77,6 +82,11 @@ class SettingsActivity : AppCompatActivity() {
                         saveHistory = saveHistory,
                         onSaveHistory = { enabled -> history.setSaveHistory(enabled) },
                         onClearHistory = { history.clearQueries() },
+                        checkUpdates = checkUpdates,
+                        onCheckUpdatesChange = { enabled ->
+                            updateChecker.setCheckEnabled(enabled)
+                            checkUpdates = enabled
+                        },
                         onSend = ::sendFeedback,
                     )
                 }

@@ -113,6 +113,7 @@ private enum class InfoTopic(val titleRes: Int, val textRes: Int) {
     SEARCH_TRANSLIT(R.string.settings_search_translit, R.string.settings_search_translit_info),
     SEARCH_EXTRA(R.string.settings_search_extra, R.string.settings_search_extra_info),
     HISTORY_SAVE(R.string.settings_history_save, R.string.settings_history_save_info),
+    UPDATES(R.string.settings_check_updates, R.string.settings_check_updates_info),
 }
 
 @Composable
@@ -133,6 +134,8 @@ fun SettingsScreen(
     saveHistory: Boolean = true,
     onSaveHistory: suspend (Boolean) -> Unit = {},
     onClearHistory: suspend () -> Unit = {},
+    checkUpdates: Boolean = false,
+    onCheckUpdatesChange: (Boolean) -> Unit = {},
     onSend: (String) -> Unit = {},
 ) {
     val typography = MaterialTheme.typography
@@ -163,6 +166,8 @@ fun SettingsScreen(
                 saveHistory = saveHistory,
                 onSaveHistory = onSaveHistory,
                 onClearHistory = onClearHistory,
+                checkUpdates = checkUpdates,
+                onCheckUpdatesChange = onCheckUpdatesChange,
                 onSend = onSend,
             )
         }
@@ -186,6 +191,8 @@ private fun SettingsScreenContent(
     saveHistory: Boolean,
     onSaveHistory: suspend (Boolean) -> Unit,
     onClearHistory: suspend () -> Unit,
+    checkUpdates: Boolean,
+    onCheckUpdatesChange: (Boolean) -> Unit,
     onSend: (String) -> Unit,
 ) {
     var searchOptions by rememberSaveable(stateSaver = SearchOptionsSaver) {
@@ -354,7 +361,13 @@ private fun SettingsScreenContent(
                         }
                     }
                 }
-                item { AboutCard() }
+                item {
+                    AboutCard(
+                        checkUpdates = checkUpdates,
+                        onCheckUpdatesChange = onCheckUpdatesChange,
+                        onInfoClick = { infoTopic = InfoTopic.UPDATES },
+                    )
+                }
                 item {
                     FeedbackCard(
                         message = feedback,
@@ -846,7 +859,11 @@ private fun SettingsCheckbox(
 }
 
 @Composable
-private fun AboutCard() {
+private fun AboutCard(
+    checkUpdates: Boolean,
+    onCheckUpdatesChange: (Boolean) -> Unit,
+    onInfoClick: () -> Unit,
+) {
     SettingsCard(title = stringResource(R.string.settings_about)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -883,6 +900,14 @@ private fun AboutCard() {
             text = stringResource(R.string.settings_email),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.primary,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        // Переключатель применяется сразу: в этой карточке нет кнопки «Сохранить».
+        SettingsCheckbox(
+            label = stringResource(R.string.settings_check_updates),
+            checked = checkUpdates,
+            onCheckedChange = onCheckUpdatesChange,
+            onInfoClick = onInfoClick,
         )
     }
 }

@@ -12,6 +12,8 @@
     <string name="close">Закрыть</string>
     <string name="favorites">Избранное</string>
     <string name="double_back_exit">дважды Назад для выхода</string>
+    <string name="update_available">Доступна версия %1$s</string>
+    <string name="update_open">Открыть</string>
 
     <!-- Sections -->
     <string name="caption_sms">СМС</string>
@@ -112,6 +114,8 @@
     <string name="settings_history_cleared_message">История поиска очищена</string>
     <string name="settings_clear">Очистить</string>
     <string name="settings_cancel">Отмена</string>
+    <string name="settings_check_updates">Проверять обновления</string>
+    <string name="settings_check_updates_info">Раз в сутки OneBar спрашивает GitHub, вышел ли новый релиз. Запрос уходит только после включения: он не содержит данных устройства, поиска или контактов. Приложение ничего не скачивает и не устанавливает — открывается страница релиза, где решение принимает пользователь.</string>
     <string name="settings_about">О приложении</string>
     <string name="settings_about_description">OneBar — быстрый поиск по приложениям, контактам и интернету. Избранное, история и подсказки всегда под рукой.</string>
     <string name="settings_email">onebar@3406.ru</string>

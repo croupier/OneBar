@@ -93,6 +93,8 @@ class SettingsScreenTest {
         saveHistory: Boolean = true,
         onSaveHistory: suspend (Boolean) -> Unit = {},
         onClearHistory: suspend () -> Unit = {},
+        checkUpdates: Boolean = false,
+        onCheckUpdatesChange: (Boolean) -> Unit = {},
         onSend: (String) -> Unit = {},
     ) {
         ui.setContent {
@@ -131,6 +133,8 @@ class SettingsScreenTest {
                         saveHistory = saveHistory,
                         onSaveHistory = onSaveHistory,
                         onClearHistory = onClearHistory,
+                        checkUpdates = checkUpdates,
+                        onCheckUpdatesChange = onCheckUpdatesChange,
                         onSend = onSend,
                     )
                 }
@@ -352,6 +356,19 @@ class SettingsScreenTest {
 
         scrollTo(str(R.string.settings_history_save))
         ui.onNodeWithText(str(R.string.settings_history_save)).assertIsOff()
+    }
+
+    @Test
+    fun `галочка_проверки_обновлений_применяется_сразу`() {
+        val applied = mutableListOf<Boolean>()
+        show(checkUpdates = false, onCheckUpdatesChange = { applied += it })
+        val label = str(R.string.settings_check_updates)
+
+        scrollTo(label)
+        ui.onNodeWithText(label).assertIsOff().performClick()
+
+        // В карточке «О приложении» нет кнопки «Сохранить», поэтому решение применяется сразу.
+        assertEquals(listOf(true), applied)
     }
 
     @Test

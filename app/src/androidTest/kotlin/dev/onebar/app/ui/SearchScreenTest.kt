@@ -48,6 +48,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.onebar.app.R
 import dev.onebar.app.data.CommunicationKind
 import dev.onebar.app.data.KeyboardStartup
+import dev.onebar.app.data.ReleaseInfo
+import dev.onebar.app.data.UpdateChecker
 import dev.onebar.app.testing.FakeApps
 import dev.onebar.app.testing.FakeContacts
 import dev.onebar.app.testing.FakeFavorites
@@ -127,6 +129,7 @@ class SearchScreenTest {
         onOpenSettings: () -> Unit = {},
         onExit: () -> Unit = {},
         onWebSearch: (WebEngine, String) -> Unit = { _, _ -> },
+        updates: UpdateChecker = NoUpdates,
     ): SearchViewModel {
         val viewModel = SearchViewModel(apps, contacts, suggestions, history, favorites)
         ui.setContent {
@@ -138,9 +141,18 @@ class SearchScreenTest {
                 onExit = onExit,
                 onWebSearch = onWebSearch,
                 onCallEntry = {},
+                updates = updates,
             )
         }
         return viewModel
+    }
+
+    /** Экран без проверки обновлений: сеть и настройки в остальных тестах не нужны. */
+    private object NoUpdates : UpdateChecker {
+        override val checkEnabled = false
+        override fun setCheckEnabled(enabled: Boolean) = Unit
+        override suspend fun pendingRelease(): ReleaseInfo? = null
+        override fun suppress(version: String) = Unit
     }
 
     @Test
@@ -158,6 +170,54 @@ class SearchScreenTest {
         field.assertIsNotFocused()
         field.performClick()
         field.assertIsFocused()
+    }
+
+    @Test
+    fun `найденное_обновление_показывается_снижкой_не_мешая_поиску`() {
+        val release = ReleaseInfo("0.99.0", "https://github.com/croupier/OneBar/releases/tag/v0.99.0")
+        val updates = object : UpdateChecker {
+            override val checkEnabled = true
+            override fun setCheckEnabled(enabled: Boolean) = Unit
+            override suspend fun pendingRelease(): ReleaseInfo? = release
+            override fun suppress(version: String) = Unit
+        }
+
+        show(apps = FakeApps(known = listOf(app("com.maps", "Maps"))), updates = updates)
+
+        val updateText = context.getString(R.string.update_available, "0.99.0")
+        ui.waitUntilAtLeastOneExists(hasText(updateText), TIMEOUT)
+        // Снижка лежит поверх, ряды панели не сдвигаются.
+        ui.onNodeWithText("Maps").assertIsDisplayed()
+    }
+
+    @Test
+    fun `возврат_из_настроек_с_включённой_галочкой_проверяет_обновление`() {
+        val release = ReleaseInfo("0.99.0", "https://github.com/croupier/OneBar/releases/tag/v0.99.0")
+        var enabled = false
+        val updates = object : UpdateChecker {
+            override val checkEnabled: Boolean get() = enabled
+            override fun setCheckEnabled(value: Boolean) {
+                enabled = value
+            }
+
+            override suspend fun pendingRelease(): ReleaseInfo? = release.takeIf { enabled }
+            override fun suppress(version: String) = Unit
+        }
+        val settingsReturns = mutableStateOf(0)
+
+        show(
+            apps = FakeApps(known = listOf(app("com.maps", "Maps"))),
+            settingsReturnCount = settingsReturns,
+            updates = updates,
+        )
+        ui.waitUntilAtLeastOneExists(hasText("Maps"), TIMEOUT)
+        val updateText = context.getString(R.string.update_available, "0.99.0")
+        ui.onAllNodesWithText(updateText).assertCountEquals(0)
+
+        // Пользователь включил галочку в настройках и вернулся: проверка срабатывает без перезапуска.
+        enabled = true
+        settingsReturns.value = 1
+        ui.waitUntilAtLeastOneExists(hasText(updateText), TIMEOUT)
     }
 
     @Test
