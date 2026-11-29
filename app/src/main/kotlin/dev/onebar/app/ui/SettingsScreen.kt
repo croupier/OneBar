@@ -76,7 +76,7 @@ import dev.onebar.app.data.SearchOptions
 import dev.onebar.app.data.ThemeOption
 import kotlinx.coroutines.launch
 
-private val SearchOptionsSaver = listSaver<SearchOptions, Boolean>(
+private val SearchOptionsSaver = listSaver<SearchOptions, Any>(
     save = {
         listOf(
             it.historyFavoritesFirst,
@@ -87,18 +87,24 @@ private val SearchOptionsSaver = listSaver<SearchOptions, Boolean>(
             it.translit,
             it.extraFields,
             it.webSuggestions,
+            it.appLimit,
+            it.contactLimit,
+            it.webLimit,
         )
     },
     restore = {
         SearchOptions(
-            historyFavoritesFirst = it[0],
-            prefix = it[1],
-            contains = it[2],
-            phone = it[3],
-            yo = it[4],
-            translit = it[5],
-            extraFields = it[6],
-            webSuggestions = it[7],
+            historyFavoritesFirst = it[0] as Boolean,
+            prefix = it[1] as Boolean,
+            contains = it[2] as Boolean,
+            phone = it[3] as Boolean,
+            yo = it[4] as Boolean,
+            translit = it[5] as Boolean,
+            extraFields = it[6] as Boolean,
+            webSuggestions = it[7] as Boolean,
+            appLimit = it[8] as Int,
+            contactLimit = it[9] as Int,
+            webLimit = it[10] as Int,
         )
     },
 )
@@ -207,6 +213,9 @@ private fun SettingsScreenContent(
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showKeyboardStartupDialog by rememberSaveable { mutableStateOf(false) }
     var showIconShapeDialog by rememberSaveable { mutableStateOf(false) }
+    var showAppLimitDialog by rememberSaveable { mutableStateOf(false) }
+    var showContactLimitDialog by rememberSaveable { mutableStateOf(false) }
+    var showWebLimitDialog by rememberSaveable { mutableStateOf(false) }
     var showClearHistoryDialog by rememberSaveable { mutableStateOf(false) }
     var showUnsavedChangesDialog by rememberSaveable { mutableStateOf(false) }
     var infoTopic by rememberSaveable { mutableStateOf<InfoTopic?>(null) }
@@ -260,7 +269,8 @@ private fun SettingsScreenContent(
     }
     val hasUnsavedChanges = searchOptions != savedSearchOptions || editedSaveHistory != savedSaveHistory
     val backHandlerEnabled = !showLanguageDialog && !showThemeDialog && !showKeyboardStartupDialog &&
-        !showIconShapeDialog && !showClearHistoryDialog && !showUnsavedChangesDialog && infoTopic == null
+        !showIconShapeDialog && !showAppLimitDialog && !showContactLimitDialog && !showWebLimitDialog &&
+        !showClearHistoryDialog && !showUnsavedChangesDialog && infoTopic == null
     val requestBack = {
         if (hasUnsavedChanges) showUnsavedChangesDialog = true else onBack()
     }
@@ -351,6 +361,24 @@ private fun SettingsScreenContent(
                             checked = editedSaveHistory,
                             onCheckedChange = { editedSaveHistory = it },
                             onInfoClick = { infoTopic = InfoTopic.HISTORY_SAVE },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ChoiceRow(
+                            label = stringResource(R.string.apps_title),
+                            value = stringResource(R.string.settings_limit_to, searchOptions.appLimit),
+                            onClick = { showAppLimitDialog = true },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ChoiceRow(
+                            label = stringResource(R.string.contacts_title),
+                            value = stringResource(R.string.settings_limit_to, searchOptions.contactLimit),
+                            onClick = { showContactLimitDialog = true },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ChoiceRow(
+                            label = stringResource(R.string.web_search_title),
+                            value = stringResource(R.string.settings_limit_to, searchOptions.webLimit),
+                            onClick = { showWebLimitDialog = true },
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         OutlinedButton(
@@ -445,6 +473,39 @@ private fun SettingsScreenContent(
                 showIconShapeDialog = false
             },
             onDismiss = { showIconShapeDialog = false },
+        )
+    }
+    if (showAppLimitDialog) {
+        ResultLimitChoiceDialog(
+            title = stringResource(R.string.apps_title),
+            selected = SearchOptions.LIMITS.indexOf(searchOptions.appLimit).coerceAtLeast(0),
+            onSelect = {
+                searchOptions = searchOptions.copy(appLimit = SearchOptions.LIMITS[it])
+                showAppLimitDialog = false
+            },
+            onDismiss = { showAppLimitDialog = false },
+        )
+    }
+    if (showContactLimitDialog) {
+        ResultLimitChoiceDialog(
+            title = stringResource(R.string.contacts_title),
+            selected = SearchOptions.LIMITS.indexOf(searchOptions.contactLimit).coerceAtLeast(0),
+            onSelect = {
+                searchOptions = searchOptions.copy(contactLimit = SearchOptions.LIMITS[it])
+                showContactLimitDialog = false
+            },
+            onDismiss = { showContactLimitDialog = false },
+        )
+    }
+    if (showWebLimitDialog) {
+        ResultLimitChoiceDialog(
+            title = stringResource(R.string.web_search_title),
+            selected = SearchOptions.LIMITS.indexOf(searchOptions.webLimit).coerceAtLeast(0),
+            onSelect = {
+                searchOptions = searchOptions.copy(webLimit = SearchOptions.LIMITS[it])
+                showWebLimitDialog = false
+            },
+            onDismiss = { showWebLimitDialog = false },
         )
     }
     if (showClearHistoryDialog) {
@@ -729,6 +790,22 @@ private fun ChoiceDialog(
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
             }
         },
+    )
+}
+
+@Composable
+private fun ResultLimitChoiceDialog(
+    title: String,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ChoiceDialog(
+        title = title,
+        options = SearchOptions.LIMITS.map { it.toString() },
+        selected = selected,
+        onSelect = onSelect,
+        onDismiss = onDismiss,
     )
 }
 

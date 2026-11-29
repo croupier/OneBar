@@ -217,7 +217,7 @@ class DefaultHistoryStore internal constructor(private val store: DataStore<Pref
         const val SEPARATOR = ","
         const val MAX_RECENT_APPS = 100
         const val MAX_COMMUNICATIONS = 100
-        const val MAX_QUERIES = 50
+        const val MAX_QUERIES = 1_000
         val KEY_RECENT_APPS = stringPreferencesKey("recent_apps")
         val KEY_APP_LAUNCH_COUNTS = stringPreferencesKey("app_launch_counts")
         val KEY_COMMUNICATIONS = stringPreferencesKey("communications")

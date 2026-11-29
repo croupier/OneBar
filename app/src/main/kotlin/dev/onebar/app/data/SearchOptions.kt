@@ -9,4 +9,14 @@ data class SearchOptions(
     val translit: Boolean = true,
     val extraFields: Boolean = true,
     val webSuggestions: Boolean = true,
-)
+    val appLimit: Int = DEFAULT_LIMIT,
+    val contactLimit: Int = DEFAULT_LIMIT,
+    val webLimit: Int = DEFAULT_LIMIT,
+) {
+    companion object {
+        const val DEFAULT_LIMIT = 300
+        val LIMITS = listOf(50, 300, 500, 1000)
+
+        fun normalizeLimit(limit: Int): Int = limit.takeIf { it in LIMITS } ?: DEFAULT_LIMIT
+    }
+}

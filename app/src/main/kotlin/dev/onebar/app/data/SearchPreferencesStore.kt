@@ -16,17 +16,25 @@ class SearchPreferencesStore internal constructor(private val preferences: Share
     val options: StateFlow<SearchOptions> = _options.asStateFlow()
 
     fun setOptions(options: SearchOptions) {
+        val normalized = options.copy(
+            appLimit = SearchOptions.normalizeLimit(options.appLimit),
+            contactLimit = SearchOptions.normalizeLimit(options.contactLimit),
+            webLimit = SearchOptions.normalizeLimit(options.webLimit),
+        )
         preferences.edit()
-            .putBoolean(KEY_HISTORY_FAVORITES_FIRST, options.historyFavoritesFirst)
-            .putBoolean(KEY_PREFIX, options.prefix)
-            .putBoolean(KEY_CONTAINS, options.contains)
-            .putBoolean(KEY_PHONE, options.phone)
-            .putBoolean(KEY_YO, options.yo)
-            .putBoolean(KEY_TRANSLIT, options.translit)
-            .putBoolean(KEY_EXTRA_FIELDS, options.extraFields)
-            .putBoolean(KEY_WEB_SUGGESTIONS, options.webSuggestions)
+            .putBoolean(KEY_HISTORY_FAVORITES_FIRST, normalized.historyFavoritesFirst)
+            .putBoolean(KEY_PREFIX, normalized.prefix)
+            .putBoolean(KEY_CONTAINS, normalized.contains)
+            .putBoolean(KEY_PHONE, normalized.phone)
+            .putBoolean(KEY_YO, normalized.yo)
+            .putBoolean(KEY_TRANSLIT, normalized.translit)
+            .putBoolean(KEY_EXTRA_FIELDS, normalized.extraFields)
+            .putBoolean(KEY_WEB_SUGGESTIONS, normalized.webSuggestions)
+            .putInt(KEY_APP_LIMIT, normalized.appLimit)
+            .putInt(KEY_CONTACT_LIMIT, normalized.contactLimit)
+            .putInt(KEY_WEB_LIMIT, normalized.webLimit)
             .apply()
-        _options.value = options
+        _options.value = normalized
     }
 
     private fun readOptions(): SearchOptions = SearchOptions(
@@ -38,6 +46,9 @@ class SearchPreferencesStore internal constructor(private val preferences: Share
         translit = preferences.getBoolean(KEY_TRANSLIT, true),
         extraFields = preferences.getBoolean(KEY_EXTRA_FIELDS, true),
         webSuggestions = preferences.getBoolean(KEY_WEB_SUGGESTIONS, true),
+        appLimit = SearchOptions.normalizeLimit(preferences.getInt(KEY_APP_LIMIT, SearchOptions.DEFAULT_LIMIT)),
+        contactLimit = SearchOptions.normalizeLimit(preferences.getInt(KEY_CONTACT_LIMIT, SearchOptions.DEFAULT_LIMIT)),
+        webLimit = SearchOptions.normalizeLimit(preferences.getInt(KEY_WEB_LIMIT, SearchOptions.DEFAULT_LIMIT)),
     )
 
     private companion object {
@@ -50,5 +61,8 @@ class SearchPreferencesStore internal constructor(private val preferences: Share
         const val KEY_TRANSLIT = "translit"
         const val KEY_EXTRA_FIELDS = "extra_fields"
         const val KEY_WEB_SUGGESTIONS = "web_suggestions"
+        const val KEY_APP_LIMIT = "app_limit"
+        const val KEY_CONTACT_LIMIT = "contact_limit"
+        const val KEY_WEB_LIMIT = "web_limit"
     }
 }

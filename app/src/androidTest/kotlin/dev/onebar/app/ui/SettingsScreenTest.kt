@@ -277,6 +277,31 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `лимиты_приложений_контактов_и_веба_сохраняются_независимо`() {
+        val saved = mutableListOf<SearchOptions>()
+        show(onSearchOptionsChange = { saved += it })
+
+        scrollTo(str(R.string.apps_title))
+        ui.onNode(hasText(str(R.string.apps_title)) and hasClickAction()).performClick()
+        ui.onNodeWithText("50").performClick()
+        scrollTo(str(R.string.contacts_title))
+        ui.onNode(hasText(str(R.string.contacts_title)) and hasClickAction()).performClick()
+        ui.onNodeWithText("500").performClick()
+        scrollTo(str(R.string.web_search_title))
+        ui.onNode(hasText(str(R.string.web_search_title)) and hasClickAction()).performClick()
+        ui.onNodeWithText("1000").performClick()
+        assertTrue(saved.isEmpty())
+
+        scrollTo(str(R.string.settings_save))
+        ui.onNodeWithText(str(R.string.settings_save)).performClick()
+
+        assertEquals(
+            listOf(SearchOptions(appLimit = 50, contactLimit = 500, webLimit = 1000)),
+            saved,
+        )
+    }
+
+    @Test
     fun `переключатели_поиска_включены_и_сбрасываются_к_дефолту`() {
         show()
         val translit = str(R.string.settings_search_translit)

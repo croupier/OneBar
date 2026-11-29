@@ -144,12 +144,12 @@ class HistoryStoreTest {
     }
 
     @Test
-    fun `история_запросов_хранит_не_больше_пятидесяти`() = runBlocking {
-        (1..55).forEach { store.pushQuery("запрос $it") }
+    fun `история_запросов_хранит_не_больше_тысячи`() = runBlocking {
+        (1..1005).forEach { store.pushQuery("запрос $it") }
 
         val kept = store.queries.first()
-        assertEquals(50, kept.size)
-        assertEquals("запрос 55", kept.first())
+        assertEquals(1000, kept.size)
+        assertEquals("запрос 1005", kept.first())
     }
 
     @Test
