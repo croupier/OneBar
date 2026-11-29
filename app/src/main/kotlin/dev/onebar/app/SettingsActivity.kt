@@ -144,7 +144,7 @@ internal fun feedbackIntent(context: Context, message: String): Intent {
     // Часть почтовых клиентов игнорирует extras у SENDTO; selector оставляет выбор только среди почты.
     return Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email"))
+        selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
         putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
         putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.settings_feedback_subject))
         putExtra(Intent.EXTRA_TEXT, body)

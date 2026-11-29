@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.database.MatrixCursor
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Email
@@ -50,6 +51,35 @@ class ContactRepositorySearchTest {
         assertEquals("ann@example.com", fixture.repository.details(1)?.email)
         assertEquals(1, fixture.provider.emailQueries)
         assertEquals(1, fixture.provider.profileQueries)
+    }
+
+    @Test
+    fun `пустой_алфавитный_поиск_использует_рабочую_сортировку_SQLite`() {
+        val fixture = fixture(
+            contacts = listOf(TestContact(1, "bob"), TestContact(2, "Ann"), TestContact(3, "alice")),
+        )
+
+        val found = fixture.repository.search("", LIMIT, alphabetical = true)
+
+        assertEquals(listOf("alice", "Ann", "bob"), found.map { it.name })
+        val sortOrder = fixture.provider.contactSortOrders.single()
+        SQLiteDatabase.create(null).use { database ->
+            database.execSQL("CREATE TABLE contacts (${Contacts.DISPLAY_NAME} TEXT)")
+            listOf("bob", "Ann", "alice").forEach { name ->
+                database.execSQL(
+                    "INSERT INTO contacts (${Contacts.DISPLAY_NAME}) VALUES (?)",
+                    arrayOf(name),
+                )
+            }
+            database.rawQuery(
+                "SELECT ${Contacts.DISPLAY_NAME} FROM contacts ORDER BY $sortOrder",
+                null,
+            ).use { cursor ->
+                val names = mutableListOf<String>()
+                while (cursor.moveToNext()) names += cursor.getString(0)
+                assertEquals(listOf("alice", "Ann", "bob"), names)
+            }
+        }
     }
 
     @Test
@@ -141,6 +171,7 @@ class ContactRepositorySearchTest {
         var profileQueries = 0
         var failQueries = false
         val dataSelections = mutableListOf<String>()
+        val contactSortOrders = mutableListOf<String>()
 
         override fun onCreate(): Boolean = true
 
@@ -158,6 +189,7 @@ class ContactRepositorySearchTest {
             val args = selectionArgs?.toList().orEmpty()
             when (uri) {
                 ContactsContract.Contacts.CONTENT_URI -> {
+                    contactSortOrders += sortOrder.orEmpty()
                     val selected = when {
                         selection.orEmpty().contains(Contacts.DISPLAY_NAME) -> contacts.filter { contact ->
                             args.likeNeedles().any { contact.name.contains(it, ignoreCase = true) }

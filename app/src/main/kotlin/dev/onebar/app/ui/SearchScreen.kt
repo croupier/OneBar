@@ -274,8 +274,10 @@ fun SearchScreen(
         )
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            val loadingApps = state.appsLoading && state.query.isBlank() && !state.favoritesMode
-            val loadingContacts = state.contactsLoading && state.query.isBlank() && !state.favoritesMode
+            val loadingApps = state.appsLoading && state.query.isBlank() &&
+                (state.startupLoading || !state.favoritesMode)
+            val loadingContacts = state.contactsLoading && state.query.isBlank() &&
+                (state.startupLoading || !state.favoritesMode)
             val hasApps = state.apps.isNotEmpty() || loadingApps
             val hasSuggestions = state.suggestions.isNotEmpty()
             val hasContacts = !favoritesBlank &&
