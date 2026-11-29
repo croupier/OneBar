@@ -1,0 +1,1 @@
+When no email app is available, feedback now offers the system share dialog with the recipient address included in the message.
