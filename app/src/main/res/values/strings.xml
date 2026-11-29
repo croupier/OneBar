@@ -131,5 +131,7 @@
     <string name="settings_feedback_debug">Debug information</string>
     <string name="settings_feedback_send">Send email</string>
     <string name="settings_feedback_no_mail_app">No email app found</string>
+    <string name="settings_feedback_share_title">Share feedback</string>
+    <string name="settings_feedback_share_recipient">Recipient: %1$s</string>
     <string name="settings_debug">OneBar %1$s\n%2$s %3$s\nAndroid %4$s (API %5$d)</string>
 </resources>
