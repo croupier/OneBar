@@ -80,7 +80,8 @@ class FakeApps(
     ): List<LaunchableApp> {
         onMatch(query)
         matched += query
-        return rankApps(known, query, limit, favorites, favoritesOnly, options)
+        val source = if (query.isBlank() && !favoritesOnly) known.sortedBy { it.label.lowercase() } else known
+        return rankApps(source, query, limit, favorites, favoritesOnly, options)
     }
 
     override fun byPackages(packages: List<String>): List<LaunchableApp> =
@@ -107,11 +108,13 @@ class FakeContacts(
         favorites: Set<String>,
         favoritesOnly: Boolean,
         options: SearchOptions,
+        alphabetical: Boolean,
     ): List<ContactEntry> {
         if (!granted) return emptyList()
         onSearch(query)
         searched += query
-        return rankContacts(known, query, limit, favorites, favoritesOnly, options)
+        val source = if (query.isBlank() && alphabetical) known.sortedBy { it.name.lowercase() } else known
+        return rankContacts(source, query, limit, favorites, favoritesOnly, options)
     }
 
     override fun byLookupKeys(keys: List<String>): List<ContactEntry> =
