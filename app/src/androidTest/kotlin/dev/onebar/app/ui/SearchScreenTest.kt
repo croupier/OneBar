@@ -65,6 +65,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
@@ -315,6 +317,93 @@ class SearchScreenTest {
         pressBack()
 
         assertEquals(1, exitCount)
+    }
+
+    @Test
+    fun `скелетоны_совпадают_по_размерам_и_заменяются_реальными_списками`() {
+        val appsStarted = CountDownLatch(1)
+        val contactsStarted = CountDownLatch(1)
+        val releaseApps = CountDownLatch(1)
+        val releaseContacts = CountDownLatch(1)
+        val apps = FakeApps(
+            known = listOf(app("com.a", "Maps"), app("com.b", "Notes")),
+            onMatch = {
+                appsStarted.countDown()
+                check(releaseApps.await(15, TimeUnit.SECONDS))
+            },
+        )
+        val contacts = FakeContacts(
+            known = listOf(contact(1, "Ann")),
+            onSearch = {
+                contactsStarted.countDown()
+                check(releaseContacts.await(15, TimeUnit.SECONDS))
+            },
+        )
+        val autoAdvance = ui.mainClock.autoAdvance
+        ui.mainClock.autoAdvance = false
+        try {
+            show(
+                apps = apps,
+                contacts = contacts,
+                keyboardStartup = KeyboardStartup.ON_FOCUS,
+            )
+            repeat(5) { ui.mainClock.advanceTimeByFrame() }
+            assertTrue(appsStarted.await(5, TimeUnit.SECONDS))
+            assertTrue(contactsStarted.await(5, TimeUnit.SECONDS))
+            ui.mainClock.advanceTimeBy(300)
+            ui.mainClock.advanceTimeByFrame()
+
+            val appsBounds = nodeBounds("apps-skeleton")
+            val contactsBounds = nodeBounds("contacts-skeleton")
+            val appsSectionBounds = nodeBounds("apps-section")
+            val contactsSectionBounds = nodeBounds("contacts-section")
+            assertTrue(
+                "apps=$appsBounds appsSection=$appsSectionBounds " +
+                    "contacts=$contactsBounds contactsSection=$contactsSectionBounds",
+                appsBounds.width > 0f && appsBounds.height > 0f &&
+                    contactsBounds.width > 0f && contactsBounds.height > 0f,
+            )
+            ui.onNodeWithTag("apps-skeleton-item-0").assertIsDisplayed()
+            ui.onNodeWithTag("contacts-skeleton-row-0").assertIsDisplayed()
+            val density = context.resources.displayMetrics.density
+            val appItem = nodeBounds("apps-skeleton-item-0")
+            val appIcon = nodeBounds("apps-skeleton-icon-0", useUnmergedTree = true)
+            val contactRow = nodeBounds("contacts-skeleton-row-0")
+            val avatar = ui.onNodeWithTag("contacts-skeleton-avatar-0", useUnmergedTree = true)
+                .fetchSemanticsNode()
+            val action = nodeBounds("contacts-skeleton-call-0", useUnmergedTree = true)
+            assertEquals(AppItemWidth.value * density, appItem.width, 2f)
+            assertEquals(AppItemHeight.value * density, appItem.height, 2f)
+            assertEquals(AppIconSize.value * density, appIcon.width, 2f)
+            assertEquals(AppIconSize.value * density, appIcon.height, 2f)
+            assertEquals(CONTACT_ROW_HEIGHT.value * density, contactRow.height, 2f)
+            assertEquals(
+                "bounds=${avatar.boundsInRoot} layout=${avatar.layoutInfo} density=$density",
+                CONTACT_AVATAR_SIZE.value * density,
+                avatar.layoutInfo.width.toFloat(),
+                2f,
+            )
+            assertEquals(CONTACT_AVATAR_SIZE.value * density, avatar.layoutInfo.height.toFloat(), 2f)
+            assertEquals(CONTACT_AVATAR_SIZE.value * density, avatar.boundsInRoot.width, 2f)
+            assertEquals(SWIPE_ACTION_SIZE.value * density, action.width, 2f)
+
+            releaseApps.countDown()
+            releaseContacts.countDown()
+            ui.mainClock.autoAdvance = true
+
+            ui.waitUntilAtLeastOneExists(hasText("Maps"), TIMEOUT)
+            ui.waitUntilAtLeastOneExists(hasText("Ann"), TIMEOUT)
+            ui.waitUntil(TIMEOUT) {
+                ui.onAllNodesWithTag("apps-skeleton").fetchSemanticsNodes().isEmpty() &&
+                    ui.onAllNodesWithTag("contacts-skeleton").fetchSemanticsNodes().isEmpty()
+            }
+            ui.onNodeWithTag("apps-skeleton").assertDoesNotExist()
+            ui.onNodeWithTag("contacts-skeleton").assertDoesNotExist()
+        } finally {
+            releaseApps.countDown()
+            releaseContacts.countDown()
+            ui.mainClock.autoAdvance = autoAdvance
+        }
     }
 
     @Test

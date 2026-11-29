@@ -269,9 +269,12 @@ fun SearchScreen(
         )
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            val hasApps = state.apps.isNotEmpty()
+            val loadingApps = state.appsLoading && state.query.isBlank() && !state.favoritesMode
+            val loadingContacts = state.contactsLoading && state.query.isBlank() && !state.favoritesMode
+            val hasApps = state.apps.isNotEmpty() || loadingApps
             val hasSuggestions = state.suggestions.isNotEmpty()
-            val hasContacts = !favoritesBlank && (!state.contactsGranted || state.contacts.isNotEmpty())
+            val hasContacts = !favoritesBlank &&
+                (loadingContacts || !state.contactsGranted || state.contacts.isNotEmpty())
             val rows = panelRows(
                 available = maxHeight,
                 hasApps = hasApps,
@@ -307,30 +310,42 @@ fun SearchScreen(
                             .testTag("apps-section"),
                     ) {
                         SectionDivider(stringResource(R.string.apps_title))
-                        Crossfade(
-                            targetState = rows.appRows > 1,
-                            animationSpec = tween(180),
-                            label = "appsLayout",
-                            modifier = Modifier.weight(1f),
-                        ) { multipleRows ->
-                            if (multipleRows) {
-                                AppsGridSection(
-                                    apps = state.apps,
-                                    rows = rows.appRows,
-                                    favoritePackages = state.favApps.toSet(),
-                                    onOpen = openApp,
-                                    onMenu = viewModel::onAppMenuOpen,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            } else {
-                                AppAutoStrip(
-                                    apps = state.apps,
-                                    favoritePackages = if (state.favoritesMode) emptySet()
-                                    else state.favApps.toSet(),
-                                    onOpen = openApp,
-                                    onMenu = viewModel::onAppMenuOpen,
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                )
+                        if (loadingApps) {
+                            AppsSkeleton(
+                                rows = rows.appRows,
+                                singleRow = rows.appRows == 1,
+                                modifier = if (rows.appRows == 1) {
+                                    Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                                } else {
+                                    Modifier.fillMaxSize()
+                                },
+                            )
+                        } else {
+                            Crossfade(
+                                targetState = rows.appRows > 1,
+                                animationSpec = tween(180),
+                                label = "appsLayout",
+                                modifier = Modifier.weight(1f),
+                            ) { multipleRows ->
+                                if (multipleRows) {
+                                    AppsGridSection(
+                                        apps = state.apps,
+                                        rows = rows.appRows,
+                                        favoritePackages = state.favApps.toSet(),
+                                        onOpen = openApp,
+                                        onMenu = viewModel::onAppMenuOpen,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    AppAutoStrip(
+                                        apps = state.apps,
+                                        favoritePackages = if (state.favoritesMode) emptySet()
+                                        else state.favApps.toSet(),
+                                        onOpen = openApp,
+                                        onMenu = viewModel::onAppMenuOpen,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -347,26 +362,30 @@ fun SearchScreen(
                                 .testTag("contacts-section"),
                         ) {
                             SectionDivider(stringResource(R.string.contacts_title))
-                            ContactsSection(
-                                state = state,
-                                modifier = Modifier.fillMaxSize(),
-                                swipeRows = swipeRows,
-                                smsIcon = smsIcon,
-                                callIcon = callIcon,
-                                onRequestPermission = { contactsPermission.launch(Manifest.permission.READ_CONTACTS) },
-                                onSms = { entry ->
-                                    viewModel.onCommunication(CommunicationKind.SMS, entry)
-                                    SearchActions.smsEntry(context, entry)
-                                },
-                                onCall = { entry ->
-                                    viewModel.onCommunication(CommunicationKind.CALL, entry)
-                                    onCallEntry(entry)
-                                },
-                                onOpen = { entry ->
-                                    SearchActions.openContact(context, entry)
-                                },
-                                onMenu = viewModel::onMenuOpen,
-                            )
+                            if (loadingContacts) {
+                                ContactsSkeleton(modifier = Modifier.fillMaxSize())
+                            } else {
+                                ContactsSection(
+                                    state = state,
+                                    modifier = Modifier.fillMaxSize(),
+                                    swipeRows = swipeRows,
+                                    smsIcon = smsIcon,
+                                    callIcon = callIcon,
+                                    onRequestPermission = { contactsPermission.launch(Manifest.permission.READ_CONTACTS) },
+                                    onSms = { entry ->
+                                        viewModel.onCommunication(CommunicationKind.SMS, entry)
+                                        SearchActions.smsEntry(context, entry)
+                                    },
+                                    onCall = { entry ->
+                                        viewModel.onCommunication(CommunicationKind.CALL, entry)
+                                        onCallEntry(entry)
+                                    },
+                                    onOpen = { entry ->
+                                        SearchActions.openContact(context, entry)
+                                    },
+                                    onMenu = viewModel::onMenuOpen,
+                                )
+                            }
                         }
                     }
 
