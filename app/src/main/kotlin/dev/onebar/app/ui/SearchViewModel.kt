@@ -48,7 +48,9 @@ data class ContactRowUi(
 data class SearchState(
     val query: String = "",
     val apps: List<LaunchableApp> = emptyList(),
+    val appsLoading: Boolean = false,
     val contacts: List<ContactRowUi> = emptyList(),
+    val contactsLoading: Boolean = false,
     val suggestions: List<String> = emptyList(),
     val contactsGranted: Boolean = false,
     val queries: List<String> = emptyList(),
@@ -73,7 +75,14 @@ class SearchViewModel(
     private val analytics: AnalyticsSink = AnalyticsSink.None,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(SearchState(contactsGranted = contacts.hasPermission()))
+    private val contactsInitiallyGranted = contacts.hasPermission()
+    private val _state = MutableStateFlow(
+        SearchState(
+            appsLoading = true,
+            contactsGranted = contactsInitiallyGranted,
+            contactsLoading = contactsInitiallyGranted,
+        ),
+    )
     val state: StateFlow<SearchState> = _state.asStateFlow()
 
     @Volatile private var recentPackages: List<String> = emptyList()
@@ -165,31 +174,37 @@ class SearchViewModel(
         val limit = options.appLimit
         val candidateLimit = maxOf(limit, APP_SEARCH_CANDIDATES)
         appsJob = viewModelScope.launch(io) {
-            val candidates = apps.matching(
-                trimmed,
-                candidateLimit,
-                favorites,
-                favoritesMode,
-                options,
-            )
-            val extraPackages = (if (historyFirst && !favoritesMode) recentPackages else emptyList()) +
-                current.favApps
-            val extra = apps.byPackages(extraPackages)
-            val found = orderApps(
-                all = (candidates + extra).distinctBy { it.packageName },
-                query = trimmed,
-                limit = limit,
-                favorites = favorites,
-                favoritesMode = favoritesMode,
-                historyFirst = historyFirst,
-                favoriteOrder = current.favApps,
-            )
-            _state.update {
-                if (generation == appsGeneration && it.query.trim() == trimmed &&
-                    it.favoritesMode == favoritesMode && it.searchOptions == options
-                ) {
-                    it.copy(apps = found)
-                } else it
+            try {
+                val candidates = apps.matching(
+                    trimmed,
+                    candidateLimit,
+                    favorites,
+                    favoritesMode,
+                    options,
+                )
+                val extraPackages = (if (historyFirst && !favoritesMode) recentPackages else emptyList()) +
+                    current.favApps
+                val extra = apps.byPackages(extraPackages)
+                val found = orderApps(
+                    all = (candidates + extra).distinctBy { it.packageName },
+                    query = trimmed,
+                    limit = limit,
+                    favorites = favorites,
+                    favoritesMode = favoritesMode,
+                    historyFirst = historyFirst,
+                    favoriteOrder = current.favApps,
+                )
+                _state.update {
+                    if (generation == appsGeneration && it.query.trim() == trimmed &&
+                        it.favoritesMode == favoritesMode && it.searchOptions == options
+                    ) {
+                        it.copy(apps = found, appsLoading = false)
+                    } else it
+                }
+            } finally {
+                if (generation == appsGeneration) {
+                    _state.update { it.copy(appsLoading = false) }
+                }
             }
         }
     }
@@ -422,7 +437,7 @@ class SearchViewModel(
 
     private fun updateContactsPermission(granted: Boolean) {
         if (granted) {
-            _state.update { it.copy(contactsGranted = true) }
+            _state.update { it.copy(contactsGranted = true, contactsLoading = true) }
             loadContacts()
         } else {
             clearContacts()
@@ -433,7 +448,7 @@ class SearchViewModel(
         contactsJob?.cancel()
         contactsGeneration++
         _menuEntry.value = null
-        _state.update { it.copy(contactsGranted = false, contacts = emptyList()) }
+        _state.update { it.copy(contactsGranted = false, contacts = emptyList(), contactsLoading = false) }
     }
 
     private fun loadContacts() {
@@ -452,75 +467,81 @@ class SearchViewModel(
         val candidateLimit = maxOf(limit, CONTACT_SEARCH_CANDIDATES)
         val generation = ++contactsGeneration
         contactsJob = viewModelScope.launch(io) {
-            if (trimmed.isNotEmpty()) delay(DEBOUNCE_MS)
-            // ContentResolver.query блокирует поток и не реагирует на отмену. Mutex не даёт
-            // следующему запросу стартовать одновременно, а generation отсекает даже A→B→A.
-            contactsMutex.withLock {
-                ensureActive()
-                if (generation != contactsGeneration) return@withLock
-                if (trimmed.isEmpty()) {
-                    val base = contacts.search("", candidateLimit)
-                    val entries = journal.value
-                    val recent = contacts.byLookupKeys(
-                        entries.map { it.lookupKey }.distinct().filter { it.isNotBlank() },
-                    )
-                    val favorite = contacts.byLookupKeys(current.favContactKeys)
+            try {
+                if (trimmed.isNotEmpty()) delay(DEBOUNCE_MS)
+                // ContentResolver.query блокирует поток и не реагирует на отмену. Mutex не даёт
+                // следующему запросу стартовать одновременно, а generation отсекает даже A→B→A.
+                contactsMutex.withLock {
+                    ensureActive()
                     if (generation != contactsGeneration) return@withLock
-                    val cached = (base + recent + favorite).distinctBy { it.contactId }
-                    val rows = if (favoritesMode || !historyFirst) {
-                        orderContacts(
-                            all = cached,
-                            query = "",
+                    if (trimmed.isEmpty()) {
+                        val base = contacts.search("", candidateLimit)
+                        val entries = journal.value
+                        val recent = contacts.byLookupKeys(
+                            entries.map { it.lookupKey }.distinct().filter { it.isNotBlank() },
+                        )
+                        val favorite = contacts.byLookupKeys(current.favContactKeys)
+                        if (generation != contactsGeneration) return@withLock
+                        val cached = (base + recent + favorite).distinctBy { it.contactId }
+                        val rows = if (favoritesMode || !historyFirst) {
+                            orderContacts(
+                                all = cached,
+                                query = "",
+                                limit = limit,
+                                favorites = favorites,
+                                favoritesMode = favoritesMode,
+                                historyFirst = historyFirst,
+                                favoriteOrder = current.favContactKeys,
+                            ).map { ContactRowUi(it) }
+                        } else {
+                            blankQueryRows(entries, cached, current.favContactKeys, limit)
+                        }
+                        _state.update {
+                            if (generation == contactsGeneration && it.query.isBlank() &&
+                                it.favoritesMode == favoritesMode && it.searchOptions == options
+                            ) {
+                                it.copy(contacts = rows, contactsLoading = false)
+                            } else it
+                        }
+                    } else {
+                        val base = contacts.search(
+                            trimmed,
+                            candidateLimit,
+                            favorites,
+                            favoritesMode,
+                            options,
+                        )
+                        val historyEntries = if (historyFirst && !favoritesMode) {
+                            contacts.byLookupKeys(
+                                journal.value.map { it.lookupKey }.distinct().filter { it.isNotBlank() },
+                            )
+                        } else {
+                            emptyList()
+                        }
+                        val favoriteEntries = contacts.byLookupKeys(current.favContactKeys)
+                        if (generation != contactsGeneration) return@withLock
+                        val ordered = orderContacts(
+                            all = (base + historyEntries + favoriteEntries).distinctBy { it.contactId },
+                            query = trimmed,
                             limit = limit,
                             favorites = favorites,
                             favoritesMode = favoritesMode,
                             historyFirst = historyFirst,
                             favoriteOrder = current.favContactKeys,
-                        ).map { ContactRowUi(it) }
-                    } else {
-                        blankQueryRows(entries, cached, current.favContactKeys, limit)
-                    }
-                    _state.update {
-                        if (generation == contactsGeneration && it.query.isBlank() &&
-                            it.favoritesMode == favoritesMode && it.searchOptions == options
-                        ) {
-                            it.copy(contacts = rows)
-                        } else it
-                    }
-                } else {
-                    val base = contacts.search(
-                        trimmed,
-                        candidateLimit,
-                        favorites,
-                        favoritesMode,
-                        options,
-                    )
-                    val historyEntries = if (historyFirst && !favoritesMode) {
-                        contacts.byLookupKeys(
-                            journal.value.map { it.lookupKey }.distinct().filter { it.isNotBlank() },
                         )
-                    } else {
-                        emptyList()
+                        _state.update {
+                            if (generation == contactsGeneration &&
+                                it.query.trim() == trimmed && it.favoritesMode == favoritesMode &&
+                                it.searchOptions == options
+                            ) {
+                                it.copy(contacts = ordered.map { contact -> contactRow(contact) }, contactsLoading = false)
+                            } else it
+                        }
                     }
-                    val favoriteEntries = contacts.byLookupKeys(current.favContactKeys)
-                    if (generation != contactsGeneration) return@withLock
-                    val ordered = orderContacts(
-                        all = (base + historyEntries + favoriteEntries).distinctBy { it.contactId },
-                        query = trimmed,
-                        limit = limit,
-                        favorites = favorites,
-                        favoritesMode = favoritesMode,
-                        historyFirst = historyFirst,
-                        favoriteOrder = current.favContactKeys,
-                    )
-                    _state.update {
-                        if (generation == contactsGeneration &&
-                            it.query.trim() == trimmed && it.favoritesMode == favoritesMode &&
-                            it.searchOptions == options
-                        ) {
-                            it.copy(contacts = ordered.map { contact -> contactRow(contact) })
-                        } else it
-                    }
+                }
+            } finally {
+                if (generation == contactsGeneration) {
+                    _state.update { it.copy(contactsLoading = false) }
                 }
             }
         }

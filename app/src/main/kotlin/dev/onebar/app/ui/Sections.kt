@@ -2,6 +2,10 @@ package dev.onebar.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,7 +48,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -136,6 +142,180 @@ internal fun ContactsSection(
 }
 
 private const val APP_GRID_COLUMNS = 4
+
+@Composable
+internal fun AppsSkeleton(
+    rows: Int,
+    singleRow: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    BoxWithConstraints(modifier = modifier.testTag("apps-skeleton").alpha(rememberSkeletonPulse())) {
+        val gap = (
+            (maxWidth - AppRowStart - AppRowEndInset - AppItemWidth * APP_GRID_COLUMNS) /
+                (APP_GRID_COLUMNS - 1)
+            ).coerceAtLeast(0.dp)
+        if (singleRow) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = AppRowStart).height(AppItemHeight),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                repeat(APP_GRID_COLUMNS) { AppSkeletonItem(color, it) }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = AppRowStart, top = 6.dp, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(AppsRowGap),
+            ) {
+                repeat(rows.coerceAtLeast(1)) { rowIndex ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(AppItemHeight),
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                    ) {
+                        repeat(APP_GRID_COLUMNS) { columnIndex ->
+                            AppSkeletonItem(color, rowIndex * APP_GRID_COLUMNS + columnIndex)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppSkeletonItem(color: Color, index: Int) {
+    val iconShape = LocalIconShape.current
+    val shape = remember(iconShape) { appIconShape(iconShape) }
+    Column(
+        modifier = Modifier
+            .size(width = AppItemWidth, height = AppItemHeight)
+            .testTag("apps-skeleton-item-$index"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(AppIconSize)
+                .clip(shape)
+                .background(color)
+                .testTag("apps-skeleton-icon-$index"),
+        )
+        Box(
+            modifier = Modifier
+                .width(44.dp)
+                .height(10.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(color)
+                .testTag("apps-skeleton-label-$index"),
+        )
+    }
+}
+
+@Composable
+internal fun ContactsSkeleton(modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val pulse = rememberSkeletonPulse()
+    BoxWithConstraints(modifier = modifier.testTag("contacts-skeleton")) {
+        val count = ((maxHeight + CONTACT_ROW_GAP) / (CONTACT_ROW_HEIGHT + CONTACT_ROW_GAP))
+            .toInt()
+            .coerceAtLeast(1)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(CONTACT_ROW_GAP),
+            contentPadding = PaddingValues(bottom = CONTACT_LIST_BOTTOM),
+        ) {
+            items(count = count, key = { it }) { index ->
+                ContactSkeletonRow(color, pulse, index)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContactSkeletonRow(color: Color, pulse: Float, index: Int) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ContactCardPadding)
+            .height(CONTACT_ROW_HEIGHT)
+            .clip(RoundedCornerShape(CONTACT_CARD_RADIUS))
+            .background(contactCardColor())
+            .testTag("contacts-skeleton-row-$index"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = ContactAvatarStart, end = ContactContentEnd)
+                .alpha(pulse),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(CONTACT_AVATAR_SIZE)
+                    .clip(CircleShape)
+                    .background(color)
+                    .testTag("contacts-skeleton-avatar-$index"),
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(132.dp)
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(color)
+                        .testTag("contacts-skeleton-name-$index"),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(96.dp)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(color)
+                        .testTag("contacts-skeleton-detail-$index"),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(SWIPE_ACTION_SIZE)
+                        .clip(RoundedCornerShape(IconRadius))
+                        .background(color)
+                        .testTag("contacts-skeleton-sms-$index"),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(SWIPE_ACTION_SIZE)
+                        .clip(RoundedCornerShape(IconRadius))
+                        .background(color)
+                        .testTag("contacts-skeleton-call-$index"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberSkeletonPulse(): Float {
+    val transition = rememberInfiniteTransition(label = "skeletonPulse")
+    val alpha by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "skeletonAlpha",
+    )
+    return alpha
+}
 
 /** Приложения вертикальным списком строго по четыре плитки в ряду. */
 @Composable
