@@ -93,6 +93,6 @@ class DefaultSuggestRepository internal constructor(
         const val ENDPOINT = "https://suggestqueries.google.com/complete/search?client=firefox"
         const val TIMEOUT_MS = 1_500
         const val MAX_RESPONSE_CHARS = 64 * 1024
-        const val MAX_SUGGESTIONS = 10
+        const val MAX_SUGGESTIONS = 1_000
     }
 }

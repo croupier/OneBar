@@ -64,6 +64,52 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `лимит_приложений_ограничивает_пустую_выдачу_и_обновляется`() = runTest(main.dispatcher) {
+        val options = MutableStateFlow(SearchOptions(appLimit = 50))
+        val vm = viewModel(
+            apps = FakeApps(known = (0 until 60).map { app("com.app.$it", "App $it") }),
+            searchOptions = options,
+        )
+        advanceUntilIdle()
+        assertEquals(50, vm.state.value.apps.size)
+
+        options.value = SearchOptions(appLimit = 300)
+        advanceUntilIdle()
+        assertEquals(60, vm.state.value.apps.size)
+    }
+
+    @Test
+    fun `лимит_контактов_ограничивает_пустую_выдачу_и_обновляется`() = runTest(main.dispatcher) {
+        val options = MutableStateFlow(SearchOptions(contactLimit = 50))
+        val vm = viewModel(
+            contacts = FakeContacts(known = (0 until 60).map { contact(it.toLong(), "Contact $it") }),
+            searchOptions = options,
+        )
+        advanceUntilIdle()
+        assertEquals(50, vm.state.value.contacts.size)
+
+        options.value = SearchOptions(contactLimit = 300)
+        advanceUntilIdle()
+        assertEquals(60, vm.state.value.contacts.size)
+    }
+
+    @Test
+    fun `лимит_веба_ограничивает_историю_и_обновляется`() = runTest(main.dispatcher) {
+        val options = MutableStateFlow(SearchOptions(webLimit = 50, webSuggestions = false))
+        val vm = viewModel(
+            history = FakeHistory(queries = (0 until 60).map { "item $it" }),
+            searchOptions = options,
+        )
+        vm.onQueryChange("item")
+        advanceUntilIdle()
+        assertEquals(50, vm.state.value.suggestions.size)
+
+        options.value = SearchOptions(webLimit = 300, webSuggestions = false)
+        advanceUntilIdle()
+        assertEquals(60, vm.state.value.suggestions.size)
+    }
+
+    @Test
     fun `выключенные_опции_начала_и_вхождения_не_обнуляют_результат`() = runTest(main.dispatcher) {
         val vm = viewModel(
             apps = FakeApps(known = listOf(app("com.a", "Maps"), app("com.b", "roadmaps"), app("com.c", "Notes"))),
@@ -260,15 +306,15 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `пустые списки ограничены пятьюдесятью записями`() = runTest(main.dispatcher) {
+    fun `по_умолчанию_пустые_списки_показывают_все_60_записей`() = runTest(main.dispatcher) {
         val vm = viewModel(
             apps = FakeApps(known = (1..60).map { app("com.$it", "App $it") }),
             contacts = FakeContacts(known = (1..60).map { contact(it.toLong(), "Contact $it") }),
         )
         advanceUntilIdle()
 
-        assertEquals(50, vm.state.value.apps.size)
-        assertEquals(50, vm.state.value.contacts.size)
+        assertEquals(60, vm.state.value.apps.size)
+        assertEquals(60, vm.state.value.contacts.size)
     }
 
     @Test

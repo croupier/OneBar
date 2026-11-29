@@ -25,7 +25,7 @@ class SuggestRepositoryPrivacyTest {
 
         val result = repository.suggest("кофе", "en")
         assertTrue(opened!!.requestUrl.toString().contains("hl=en"))
-        assertEquals(suggestions.take(10), result)
+        assertEquals(suggestions, result)
     }
 
     @Test

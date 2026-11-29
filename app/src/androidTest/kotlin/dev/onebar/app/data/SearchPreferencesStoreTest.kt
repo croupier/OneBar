@@ -48,6 +48,9 @@ class SearchPreferencesStoreTest {
             translit = false,
             extraFields = false,
             webSuggestions = false,
+            appLimit = 50,
+            contactLimit = 500,
+            webLimit = 1000,
         )
         SearchPreferencesStore(preferences).setOptions(changed)
 
@@ -55,6 +58,22 @@ class SearchPreferencesStoreTest {
         assertEquals(changed, reopened.options.value)
         reopened.setOptions(SearchOptions())
         assertEquals(SearchOptions(), reopened.options.value)
+    }
+
+    @Test
+    fun `неизвестные_лимиты_заменяются_значением_по_умолчанию`() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+        preferences.edit()
+            .putInt("app_limit", 77)
+            .putInt("contact_limit", -1)
+            .putInt("web_limit", 0)
+            .commit()
+
+        val options = SearchPreferencesStore(preferences).options.value
+        assertEquals(SearchOptions.DEFAULT_LIMIT, options.appLimit)
+        assertEquals(SearchOptions.DEFAULT_LIMIT, options.contactLimit)
+        assertEquals(SearchOptions.DEFAULT_LIMIT, options.webLimit)
     }
 
     @Test
