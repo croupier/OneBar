@@ -32,8 +32,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -78,10 +80,13 @@ import dev.onebar.app.data.DefaultContactRepository
 import dev.onebar.app.data.DefaultFavoritesStore
 import dev.onebar.app.data.DefaultHistoryStore
 import dev.onebar.app.data.DefaultSuggestRepository
+import dev.onebar.app.data.DefaultUpdateChecker
 import dev.onebar.app.data.KeyboardStartup
 import dev.onebar.app.data.LaunchableApp
 import dev.onebar.app.data.MessengerRepository
+import dev.onebar.app.data.ReleaseInfo
 import dev.onebar.app.data.SearchPreferencesStore
+import dev.onebar.app.data.UpdateChecker
 import kotlinx.coroutines.launch
 
 private const val BACK_CONFIRM_WINDOW_MS = 2_000L
@@ -108,9 +113,13 @@ fun SearchScreen(
     },
     keyboardStartup: KeyboardStartup = KeyboardStartup.IMMEDIATE,
     settingsReturnCount: Int = 0,
+    updates: UpdateChecker = remember(context.applicationContext) { DefaultUpdateChecker(context.applicationContext) },
     onOpenSettings: () -> Unit = {},
     onExit: () -> Unit = {},
     onContactsPermissionGranted: () -> Unit = {},
+    onWebSearch: (WebEngine, String) -> Unit = { engine, text ->
+        SearchActions.webSearch(context, engine, text)
+    },
     onCallEntry: (ContactEntry) -> Unit = { SearchActions.callEntry(context, it) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -182,6 +191,26 @@ fun SearchScreen(
         if (settingsReturnCount > 0 && keyboardStartup == KeyboardStartup.IMMEDIATE && !state.favoritesMode) {
             focusRequester.requestFocus()
             keyboard?.show()
+        }
+    }
+
+    // Обновление — обычная снижка: она не двигает панель и живёт до действия пользователя.
+    var pendingUpdate by remember { mutableStateOf<ReleaseInfo?>(null) }
+    // Ключ по возврату из настроек: включённую там галочку применяем без перезапуска приложения.
+    LaunchedEffect(updates, settingsReturnCount) {
+        val release = updates.pendingRelease()
+        if (release != null) pendingUpdate = release
+    }
+    val updateRelease = pendingUpdate
+    if (updateRelease != null) {
+        // Тексты снижки читаем в композиции: вне её Context.getString запрещён правилами Compose.
+        val updateMessage = stringResource(R.string.update_available, updateRelease.version)
+        val updateAction = stringResource(R.string.update_open)
+        LaunchedEffect(updateRelease) {
+            val result = snackbarHostState.showSnackbar(updateMessage, updateAction, duration = SnackbarDuration.Indefinite)
+            updates.suppress(updateRelease.version)
+            if (result == SnackbarResult.ActionPerformed) SearchActions.openRelease(context, updateRelease.url)
+            pendingUpdate = null
         }
     }
 
@@ -292,6 +321,7 @@ fun SearchScreen(
                             if (multipleRows) {
                                 AppsGridSection(
                                     apps = state.apps,
+                                    rows = rows.appRows,
                                     favoritePackages = state.favApps.toSet(),
                                     onOpen = openApp,
                                     onMenu = viewModel::onAppMenuOpen,
@@ -375,8 +405,9 @@ fun SearchScreen(
                                 keyboard?.show()
                             },
                             onSearch = { engine, text ->
+                                viewModel.onQuerySubmitted(text)
                                 viewModel.onWebSearch(engine)
-                                SearchActions.webSearch(context, engine, text)
+                                onWebSearch(engine, text)
                             },
                         )
                     }

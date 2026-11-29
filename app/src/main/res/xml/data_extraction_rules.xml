@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Те же исключения, что в full-backup-content: и облачный backup Android 12+, и перенос
+    на новое устройство не должны унести журнал поиска и избранное с lookupKey контактов.
+-->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore/history.preferences_pb" />
         <exclude domain="file" path="datastore/history.preferences_pb.tmp" />
         <exclude domain="sharedpref" path="onebar_analytics.xml" />
+        <exclude domain="file" path="datastore/favorites.preferences_pb" />
+        <exclude domain="file" path="datastore/favorites.preferences_pb.tmp" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/history.preferences_pb" />
         <exclude domain="file" path="datastore/history.preferences_pb.tmp" />
         <exclude domain="sharedpref" path="onebar_analytics.xml" />
+        <exclude domain="file" path="datastore/favorites.preferences_pb" />
+        <exclude domain="file" path="datastore/favorites.preferences_pb.tmp" />
     </device-transfer>
 </data-extraction-rules>

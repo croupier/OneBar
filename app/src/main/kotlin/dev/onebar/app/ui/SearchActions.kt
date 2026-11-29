@@ -85,6 +85,9 @@ object SearchActions {
         start(context, Intent(Intent.ACTION_VIEW, Uri.parse(engine.searchUrl(query.trim()))))
     }
 
+    /** Страницу релиза открывает браузер: приложение ничего не качает и не устанавливает. */
+    fun openRelease(context: Context, url: String) = start(context, viewIntent(Uri.parse(url)))
+
     private fun lookupUri(entry: ContactEntry): Uri =
         ContactsContract.Contacts.getLookupUri(entry.contactId, entry.lookupKey)
 

@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Персональные данные не уходят в облако и на другое устройство: журнал OneBar хранит
+    названия и номера контактов, а избранное — их lookupKey. Настройки (тема, язык, опции
+    поиска) остаются в резервной копии, они персональных данных не содержат.
+-->
 <full-backup-content>
     <exclude domain="file" path="datastore/history.preferences_pb" />
     <exclude domain="file" path="datastore/history.preferences_pb.tmp" />
     <exclude domain="sharedpref" path="onebar_analytics.xml" />
+    <exclude domain="file" path="datastore/favorites.preferences_pb" />
+    <exclude domain="file" path="datastore/favorites.preferences_pb.tmp" />
 </full-backup-content>

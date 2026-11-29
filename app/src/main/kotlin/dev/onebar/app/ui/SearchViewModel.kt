@@ -162,11 +162,12 @@ class SearchViewModel(
         val favorites = current.favApps.toSet()
         val options = current.searchOptions
         val historyFirst = options.historyFavoritesFirst
-        val limit = if (trimmed.isEmpty()) BLANK_LIMIT else SEARCH_LIMIT
+        val limit = options.appLimit
+        val candidateLimit = maxOf(limit, APP_SEARCH_CANDIDATES)
         appsJob = viewModelScope.launch(io) {
             val candidates = apps.matching(
                 trimmed,
-                if (trimmed.isEmpty()) BLANK_LIMIT else APP_SEARCH_CANDIDATES,
+                candidateLimit,
                 favorites,
                 favoritesMode,
                 options,
@@ -291,7 +292,7 @@ class SearchViewModel(
             val byId = it.contacts.associateBy { row -> row.entry.contactId }
             val entries = it.contacts.map { row -> row.entry }
             val ordered = if (it.query.isBlank() && it.searchOptions.historyFavoritesFirst && !it.favoritesMode) {
-                blankQueryRows(journal.value, entries, keys).map { row -> row.entry }
+                blankQueryRows(journal.value, entries, keys, it.searchOptions.contactLimit).map { row -> row.entry }
             } else {
                 orderContacts(
                     all = entries,
@@ -447,6 +448,8 @@ class SearchViewModel(
         val favorites = current.favContactKeys.toSet()
         val options = current.searchOptions
         val historyFirst = options.historyFavoritesFirst
+        val limit = options.contactLimit
+        val candidateLimit = maxOf(limit, CONTACT_SEARCH_CANDIDATES)
         val generation = ++contactsGeneration
         contactsJob = viewModelScope.launch(io) {
             if (trimmed.isNotEmpty()) delay(DEBOUNCE_MS)
@@ -456,7 +459,7 @@ class SearchViewModel(
                 ensureActive()
                 if (generation != contactsGeneration) return@withLock
                 if (trimmed.isEmpty()) {
-                    val base = contacts.search("", BLANK_LIMIT)
+                    val base = contacts.search("", candidateLimit)
                     val entries = journal.value
                     val recent = contacts.byLookupKeys(
                         entries.map { it.lookupKey }.distinct().filter { it.isNotBlank() },
@@ -468,14 +471,14 @@ class SearchViewModel(
                         orderContacts(
                             all = cached,
                             query = "",
-                            limit = BLANK_LIMIT,
+                            limit = limit,
                             favorites = favorites,
                             favoritesMode = favoritesMode,
                             historyFirst = historyFirst,
                             favoriteOrder = current.favContactKeys,
                         ).map { ContactRowUi(it) }
                     } else {
-                        blankQueryRows(entries, cached, current.favContactKeys)
+                        blankQueryRows(entries, cached, current.favContactKeys, limit)
                     }
                     _state.update {
                         if (generation == contactsGeneration && it.query.isBlank() &&
@@ -487,7 +490,7 @@ class SearchViewModel(
                 } else {
                     val base = contacts.search(
                         trimmed,
-                        CONTACT_SEARCH_CANDIDATES,
+                        candidateLimit,
                         favorites,
                         favoritesMode,
                         options,
@@ -504,7 +507,7 @@ class SearchViewModel(
                     val ordered = orderContacts(
                         all = (base + historyEntries + favoriteEntries).distinctBy { it.contactId },
                         query = trimmed,
-                        limit = SEARCH_LIMIT,
+                        limit = limit,
                         favorites = favorites,
                         favoritesMode = favoritesMode,
                         historyFirst = historyFirst,
@@ -571,6 +574,7 @@ class SearchViewModel(
         entries: List<CommunicationEntry>,
         all: List<ContactEntry>,
         favoriteOrder: List<String>,
+        limit: Int,
     ): List<ContactRowUi> {
         val latest = entries.sortedByDescending { it.timestamp }.distinctBy { it.contactId }
         val byId = all.associateBy { it.contactId }
@@ -595,7 +599,7 @@ class SearchViewModel(
             .sortedBy { it.name.lowercase() }
             .map { ContactRowUi(it) }
             .toList()
-        return (history + favorite + rest).distinctBy { it.entry.contactId }.take(BLANK_LIMIT)
+        return (history + favorite + rest).distinctBy { it.entry.contactId }.take(limit)
     }
 
     private fun contactRow(contact: ContactEntry): ContactRowUi {
@@ -664,15 +668,12 @@ class SearchViewModel(
         return (history + suggestions)
             .filter { it.isNotBlank() }
             .distinctBy { it.lowercase() }
-            .take(WEB_LIMIT)
+            .take(current.searchOptions.webLimit)
     }
 
     private companion object {
-        const val BLANK_LIMIT = 50
-        const val SEARCH_LIMIT = 20
         const val APP_SEARCH_CANDIDATES = 500
         const val CONTACT_SEARCH_CANDIDATES = 200
-        const val WEB_LIMIT = 50
         const val MIN_SUGGEST_QUERY_LENGTH = 3
         const val DEBOUNCE_MS = 200L
     }

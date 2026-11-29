@@ -12,6 +12,8 @@
     <string name="close">Close</string>
     <string name="favorites">Favorites</string>
     <string name="double_back_exit">Press Back twice to exit</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_open">Open</string>
 
     <!-- Sections -->
     <string name="caption_sms">SMS</string>
@@ -26,6 +28,8 @@
     <string name="history_restore">Return to search field</string>
     <string name="search_yandex">Search in Yandex</string>
     <string name="search_google">Search in Google</string>
+    <string name="brand_yandex">Yandex</string>
+    <string name="brand_google">Google</string>
     <string name="nothing_found">Nothing found</string>
     <string name="fav_nothing_found">Nothing found in favorites</string>
 
@@ -67,6 +71,11 @@
     <string name="settings_keyboard">Keyboard</string>
     <string name="settings_keyboard_startup_immediate">Show immediately</string>
     <string name="settings_keyboard_startup_on_focus">When search is focused</string>
+    <string name="settings_icon_shape">Icon shape</string>
+    <string name="settings_icon_shape_system">From system theme</string>
+    <string name="settings_icon_shape_square">Square</string>
+    <string name="settings_icon_shape_circle">Circle</string>
+    <string name="settings_icon_shape_soft">Soft square</string>
     <string name="settings_search">Search</string>
     <string name="settings_search_favorites">History + favorites first</string>
     <string name="settings_search_prefix">Match at the start of a name</string>
@@ -81,7 +90,7 @@
     <string name="settings_info">About: %1$s</string>
     <string name="settings_search_favorites_info">Matching internal history comes first from newest to oldest, followed by favorites by launch frequency; duplicates are removed.</string>
     <string name="settings_search_prefix_info">Matches at the beginning of a name rank higher than matches inside a name.</string>
-    <string name="settings_search_contains_info">Also finds matches inside a name, not only at its beginning.</string>
+    <string name="settings_search_contains_info">Also finds matches inside a name, not only at its beginning. If both options are off, a match anywhere in the name is used.</string>
     <string name="settings_search_phone_info">Allows searching contacts by phone number.</string>
     <string name="settings_search_yo_info">Treats the Russian letters е and ё as equivalent during search.</string>
     <string name="settings_search_translit_info">Finds names typed in Latin letters using transliteration.</string>
@@ -107,8 +116,11 @@
     <string name="settings_analytics">Anonymous analytics</string>
     <string name="settings_analytics_unavailable">Analytics is not configured in this build</string>
     <string name="settings_analytics_info">Off by default. If enabled, AppMetrica receives device, session and coarse usage events such as app opens, searches and calls or SMS actions. Search text, contact names, phone numbers and app package names are not sent. Advertising identifiers, App Set ID, location, crash and ANR reports are disabled. You can turn analytics off at any time.</string>
+    <string name="settings_limit_to">Limit to: %1$d</string>
     <string name="settings_clear">Clear</string>
     <string name="settings_cancel">Cancel</string>
+    <string name="settings_check_updates">Check for updates</string>
+    <string name="settings_check_updates_info">Once a day OneBar asks GitHub whether a new release exists. The request is sent only after you turn this on and carries no device, search or contact data. The app never downloads or installs anything: it opens the release page and the user decides.</string>
     <string name="settings_about">About</string>
     <string name="settings_about_description">OneBar is a fast search across apps, contacts, and the web. Favorites, history, and suggestions are always close at hand.</string>
     <string name="settings_email">onebar@3406.ru</string>

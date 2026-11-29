@@ -69,13 +69,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.onebar.app.R
+import dev.onebar.app.data.IconShape
 import dev.onebar.app.data.KeyboardStartup
 import dev.onebar.app.data.LanguageOption
 import dev.onebar.app.data.SearchOptions
 import dev.onebar.app.data.ThemeOption
 import kotlinx.coroutines.launch
 
-private val SearchOptionsSaver = listSaver<SearchOptions, Boolean>(
+private val SearchOptionsSaver = listSaver<SearchOptions, Any>(
     save = {
         listOf(
             it.historyFavoritesFirst,
@@ -86,18 +87,24 @@ private val SearchOptionsSaver = listSaver<SearchOptions, Boolean>(
             it.translit,
             it.extraFields,
             it.webSuggestions,
+            it.appLimit,
+            it.contactLimit,
+            it.webLimit,
         )
     },
     restore = {
         SearchOptions(
-            historyFavoritesFirst = it[0],
-            prefix = it[1],
-            contains = it[2],
-            phone = it[3],
-            yo = it[4],
-            translit = it[5],
-            extraFields = it[6],
-            webSuggestions = it[7],
+            historyFavoritesFirst = it[0] as Boolean,
+            prefix = it[1] as Boolean,
+            contains = it[2] as Boolean,
+            phone = it[3] as Boolean,
+            yo = it[4] as Boolean,
+            translit = it[5] as Boolean,
+            extraFields = it[6] as Boolean,
+            webSuggestions = it[7] as Boolean,
+            appLimit = it[8] as Int,
+            contactLimit = it[9] as Int,
+            webLimit = it[10] as Int,
         )
     },
 )
@@ -113,6 +120,7 @@ private enum class InfoTopic(val titleRes: Int, val textRes: Int) {
     SEARCH_EXTRA(R.string.settings_search_extra, R.string.settings_search_extra_info),
     HISTORY_SAVE(R.string.settings_history_save, R.string.settings_history_save_info),
     ANALYTICS(R.string.settings_analytics, R.string.settings_analytics_info),
+    UPDATES(R.string.settings_check_updates, R.string.settings_check_updates_info),
 }
 
 @Composable
@@ -122,9 +130,12 @@ fun SettingsScreen(
     language: LanguageOption = LanguageOption.SYSTEM,
     theme: ThemeOption = ThemeOption.SYSTEM,
     keyboardStartup: KeyboardStartup = KeyboardStartup.IMMEDIATE,
+    iconShape: IconShape = IconShape.SQUARE,
+    systemIconShapeAvailable: Boolean = isSystemIconShapeAvailable(),
     onLanguageChange: (LanguageOption) -> Unit = {},
     onThemeChange: (ThemeOption) -> Unit = {},
     onKeyboardStartupChange: (KeyboardStartup) -> Unit = {},
+    onIconShapeChange: (IconShape) -> Unit = {},
     initialSearchOptions: SearchOptions = SearchOptions(),
     onSearchOptionsChange: (SearchOptions) -> Unit = {},
     saveHistory: Boolean = true,
@@ -133,6 +144,8 @@ fun SettingsScreen(
     analyticsEnabled: Boolean = false,
     analyticsAvailable: Boolean = false,
     onAnalyticsChange: (Boolean) -> Unit = {},
+    checkUpdates: Boolean = false,
+    onCheckUpdatesChange: (Boolean) -> Unit = {},
     onSend: (String) -> Unit = {},
 ) {
     val typography = MaterialTheme.typography
@@ -152,9 +165,12 @@ fun SettingsScreen(
                 language = language,
                 theme = theme,
                 keyboardStartup = keyboardStartup,
+                iconShape = iconShape,
+                systemIconShapeAvailable = systemIconShapeAvailable,
                 onLanguageChange = onLanguageChange,
                 onThemeChange = onThemeChange,
                 onKeyboardStartupChange = onKeyboardStartupChange,
+                onIconShapeChange = onIconShapeChange,
                 initialSearchOptions = initialSearchOptions,
                 onSearchOptionsChange = onSearchOptionsChange,
                 saveHistory = saveHistory,
@@ -163,6 +179,8 @@ fun SettingsScreen(
                 analyticsEnabled = analyticsEnabled,
                 analyticsAvailable = analyticsAvailable,
                 onAnalyticsChange = onAnalyticsChange,
+                checkUpdates = checkUpdates,
+                onCheckUpdatesChange = onCheckUpdatesChange,
                 onSend = onSend,
             )
         }
@@ -175,9 +193,12 @@ private fun SettingsScreenContent(
     language: LanguageOption,
     theme: ThemeOption,
     keyboardStartup: KeyboardStartup,
+    iconShape: IconShape,
+    systemIconShapeAvailable: Boolean,
     onLanguageChange: (LanguageOption) -> Unit,
     onThemeChange: (ThemeOption) -> Unit,
     onKeyboardStartupChange: (KeyboardStartup) -> Unit,
+    onIconShapeChange: (IconShape) -> Unit,
     initialSearchOptions: SearchOptions,
     onSearchOptionsChange: (SearchOptions) -> Unit,
     saveHistory: Boolean,
@@ -186,6 +207,8 @@ private fun SettingsScreenContent(
     analyticsEnabled: Boolean,
     analyticsAvailable: Boolean,
     onAnalyticsChange: (Boolean) -> Unit,
+    checkUpdates: Boolean,
+    onCheckUpdatesChange: (Boolean) -> Unit,
     onSend: (String) -> Unit,
 ) {
     var searchOptions by rememberSaveable(stateSaver = SearchOptionsSaver) {
@@ -200,6 +223,10 @@ private fun SettingsScreenContent(
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showKeyboardStartupDialog by rememberSaveable { mutableStateOf(false) }
+    var showIconShapeDialog by rememberSaveable { mutableStateOf(false) }
+    var showAppLimitDialog by rememberSaveable { mutableStateOf(false) }
+    var showContactLimitDialog by rememberSaveable { mutableStateOf(false) }
+    var showWebLimitDialog by rememberSaveable { mutableStateOf(false) }
     var showClearHistoryDialog by rememberSaveable { mutableStateOf(false) }
     var showUnsavedChangesDialog by rememberSaveable { mutableStateOf(false) }
     var infoTopic by rememberSaveable { mutableStateOf<InfoTopic?>(null) }
@@ -250,8 +277,14 @@ private fun SettingsScreenContent(
         }
     }
 
+    val visibleIconShape = if (iconShape == IconShape.SYSTEM && !systemIconShapeAvailable) {
+        IconShape.SQUARE
+    } else {
+        iconShape
+    }
     val hasUnsavedChanges = searchOptions != savedSearchOptions || editedSaveHistory != savedSaveHistory
     val backHandlerEnabled = !showLanguageDialog && !showThemeDialog && !showKeyboardStartupDialog &&
+        !showIconShapeDialog && !showAppLimitDialog && !showContactLimitDialog && !showWebLimitDialog &&
         !showClearHistoryDialog && !showUnsavedChangesDialog && infoTopic == null
     val requestBack = {
         if (hasUnsavedChanges) showUnsavedChangesDialog = true else onBack()
@@ -311,6 +344,12 @@ private fun SettingsScreenContent(
                             value = keyboardStartup.label(),
                             onClick = { showKeyboardStartupDialog = true },
                         )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ChoiceRow(
+                            label = stringResource(R.string.settings_icon_shape),
+                            value = visibleIconShape.label(),
+                            onClick = { showIconShapeDialog = true },
+                        )
                     }
                 }
                 item {
@@ -339,6 +378,24 @@ private fun SettingsScreenContent(
                             onInfoClick = { infoTopic = InfoTopic.HISTORY_SAVE },
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ChoiceRow(
+                            label = stringResource(R.string.apps_title),
+                            value = stringResource(R.string.settings_limit_to, searchOptions.appLimit),
+                            onClick = { showAppLimitDialog = true },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ChoiceRow(
+                            label = stringResource(R.string.contacts_title),
+                            value = stringResource(R.string.settings_limit_to, searchOptions.contactLimit),
+                            onClick = { showContactLimitDialog = true },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ChoiceRow(
+                            label = stringResource(R.string.web_search_title),
+                            value = stringResource(R.string.settings_limit_to, searchOptions.webLimit),
+                            onClick = { showWebLimitDialog = true },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         OutlinedButton(
                             onClick = { showClearHistoryDialog = true },
                             modifier = Modifier.fillMaxWidth(),
@@ -362,7 +419,13 @@ private fun SettingsScreenContent(
                         )
                     }
                 }
-                item { AboutCard() }
+                item {
+                    AboutCard(
+                        checkUpdates = checkUpdates,
+                        onCheckUpdatesChange = onCheckUpdatesChange,
+                        onInfoClick = { infoTopic = InfoTopic.UPDATES },
+                    )
+                }
                 item {
                     FeedbackCard(
                         message = feedback,
@@ -419,6 +482,60 @@ private fun SettingsScreenContent(
                 showKeyboardStartupDialog = false
             },
             onDismiss = { showKeyboardStartupDialog = false },
+        )
+    }
+    if (showIconShapeDialog) {
+        val availableShapes = IconShape.entries.filter {
+            it != IconShape.SYSTEM || systemIconShapeAvailable
+        }
+        val labels = mapOf(
+            IconShape.SYSTEM to stringResource(R.string.settings_icon_shape_system),
+            IconShape.SQUARE to stringResource(R.string.settings_icon_shape_square),
+            IconShape.CIRCLE to stringResource(R.string.settings_icon_shape_circle),
+            IconShape.SOFT_SQUARE to stringResource(R.string.settings_icon_shape_soft),
+        )
+        ChoiceDialog(
+            title = stringResource(R.string.settings_icon_shape),
+            options = availableShapes.map { labels.getValue(it) },
+            selected = availableShapes.indexOf(visibleIconShape).coerceAtLeast(0),
+            onSelect = {
+                onIconShapeChange(availableShapes[it])
+                showIconShapeDialog = false
+            },
+            onDismiss = { showIconShapeDialog = false },
+        )
+    }
+    if (showAppLimitDialog) {
+        ResultLimitChoiceDialog(
+            title = stringResource(R.string.apps_title),
+            selected = SearchOptions.LIMITS.indexOf(searchOptions.appLimit).coerceAtLeast(0),
+            onSelect = {
+                searchOptions = searchOptions.copy(appLimit = SearchOptions.LIMITS[it])
+                showAppLimitDialog = false
+            },
+            onDismiss = { showAppLimitDialog = false },
+        )
+    }
+    if (showContactLimitDialog) {
+        ResultLimitChoiceDialog(
+            title = stringResource(R.string.contacts_title),
+            selected = SearchOptions.LIMITS.indexOf(searchOptions.contactLimit).coerceAtLeast(0),
+            onSelect = {
+                searchOptions = searchOptions.copy(contactLimit = SearchOptions.LIMITS[it])
+                showContactLimitDialog = false
+            },
+            onDismiss = { showContactLimitDialog = false },
+        )
+    }
+    if (showWebLimitDialog) {
+        ResultLimitChoiceDialog(
+            title = stringResource(R.string.web_search_title),
+            selected = SearchOptions.LIMITS.indexOf(searchOptions.webLimit).coerceAtLeast(0),
+            onSelect = {
+                searchOptions = searchOptions.copy(webLimit = SearchOptions.LIMITS[it])
+                showWebLimitDialog = false
+            },
+            onDismiss = { showWebLimitDialog = false },
         )
     }
     if (showClearHistoryDialog) {
@@ -707,6 +824,22 @@ private fun ChoiceDialog(
 }
 
 @Composable
+private fun ResultLimitChoiceDialog(
+    title: String,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ChoiceDialog(
+        title = title,
+        options = SearchOptions.LIMITS.map { it.toString() },
+        selected = selected,
+        onSelect = onSelect,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
 private fun SearchSettingsCard(
     options: SearchOptions,
     onOptionsChange: (SearchOptions) -> Unit,
@@ -839,7 +972,11 @@ private fun SettingsCheckbox(
 }
 
 @Composable
-private fun AboutCard() {
+private fun AboutCard(
+    checkUpdates: Boolean,
+    onCheckUpdatesChange: (Boolean) -> Unit,
+    onInfoClick: () -> Unit,
+) {
     SettingsCard(title = stringResource(R.string.settings_about)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -876,6 +1013,14 @@ private fun AboutCard() {
             text = stringResource(R.string.settings_email),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.primary,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        // Переключатель применяется сразу: в этой карточке нет кнопки «Сохранить».
+        SettingsCheckbox(
+            label = stringResource(R.string.settings_check_updates),
+            checked = checkUpdates,
+            onCheckedChange = onCheckUpdatesChange,
+            onInfoClick = onInfoClick,
         )
     }
 }
@@ -965,6 +1110,16 @@ private fun KeyboardStartup.label(): String = stringResource(
     when (this) {
         KeyboardStartup.IMMEDIATE -> R.string.settings_keyboard_startup_immediate
         KeyboardStartup.ON_FOCUS -> R.string.settings_keyboard_startup_on_focus
+    }
+)
+
+@Composable
+private fun IconShape.label(): String = stringResource(
+    when (this) {
+        IconShape.SYSTEM -> R.string.settings_icon_shape_system
+        IconShape.SQUARE -> R.string.settings_icon_shape_square
+        IconShape.CIRCLE -> R.string.settings_icon_shape_circle
+        IconShape.SOFT_SQUARE -> R.string.settings_icon_shape_soft
     }
 )
 

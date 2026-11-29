@@ -12,6 +12,8 @@
     <string name="close">Закрыть</string>
     <string name="favorites">Избранное</string>
     <string name="double_back_exit">дважды Назад для выхода</string>
+    <string name="update_available">Доступна версия %1$s</string>
+    <string name="update_open">Открыть</string>
 
     <!-- Sections -->
     <string name="caption_sms">СМС</string>
@@ -26,6 +28,8 @@
     <string name="history_restore">Вернуть в строку поиска</string>
     <string name="search_yandex">Искать в Яндексе</string>
     <string name="search_google">Искать в Google</string>
+    <string name="brand_yandex">Яндекс</string>
+    <string name="brand_google">Google</string>
     <string name="nothing_found">Ничего не найдено</string>
     <string name="fav_nothing_found">В избранном ничего не найдено</string>
 
@@ -67,6 +71,11 @@
     <string name="settings_keyboard">Клавиатура</string>
     <string name="settings_keyboard_startup_immediate">Показывать сразу</string>
     <string name="settings_keyboard_startup_on_focus">При фокусе на поиске</string>
+    <string name="settings_icon_shape">Форма иконок</string>
+    <string name="settings_icon_shape_system">Из темы</string>
+    <string name="settings_icon_shape_square">Квадрат</string>
+    <string name="settings_icon_shape_circle">Круг</string>
+    <string name="settings_icon_shape_soft">Мягкий квадрат</string>
     <string name="settings_search">Поиск</string>
     <string name="settings_search_favorites">Сначала история + избранное</string>
     <string name="settings_search_prefix">Совпадение с начала названия</string>
@@ -81,7 +90,7 @@
     <string name="settings_info">Подробнее: %1$s</string>
     <string name="settings_search_favorites_info">Совпадения из внутренней истории идут первыми от новых к старым, затем избранное по частоте запуска; дубли не повторяются.</string>
     <string name="settings_search_prefix_info">Совпадения в начале названия стоят выше совпадений внутри названия.</string>
-    <string name="settings_search_contains_info">Находит совпадения внутри названия, а не только в его начале.</string>
+    <string name="settings_search_contains_info">Находит совпадения внутри названия, а не только в его начале. Если выключены обе опции, совпадение ищем в любом месте названия.</string>
     <string name="settings_search_phone_info">Позволяет искать контакты по номеру телефона.</string>
     <string name="settings_search_yo_info">Считает русские буквы е и ё равнозначными при поиске.</string>
     <string name="settings_search_translit_info">Находит названия, набранные латинскими буквами, с помощью транслитерации.</string>
@@ -98,7 +107,7 @@
     <string name="settings_defaults_message">Восстановлены значения по умолчанию</string>
     <string name="settings_no_changes_message">Нет изменений</string>
     <string name="settings_history">История поиска</string>
-    <string name="settings_history_save">Сохранять историю</string>
+    <string name="settings_history_save">Сохранять историю поиска</string>
     <string name="settings_history_clear">Очистить историю</string>
     <string name="settings_history_clear_title">Очистить историю поиска?</string>
     <string name="settings_history_clear_message">Все сохранённые поисковые запросы будут удалены.</string>
@@ -107,8 +116,11 @@
     <string name="settings_analytics">Анонимная аналитика</string>
     <string name="settings_analytics_unavailable">Аналитика не настроена в этой сборке</string>
     <string name="settings_analytics_info">По умолчанию выключена. Если включить, AppMetrica получает сведения об устройстве, сессии и обобщённые события: открытие приложения, поиск, звонок или СМС. Тексты запросов, имена, номера телефонов и названия пакетов не отправляются. Рекламные идентификаторы, App Set ID, геолокация, отчёты о сбоях и ANR отключены. Аналитику можно выключить в любой момент.</string>
+    <string name="settings_limit_to">Ограничить до: %1$d</string>
     <string name="settings_clear">Очистить</string>
     <string name="settings_cancel">Отмена</string>
+    <string name="settings_check_updates">Проверять обновления</string>
+    <string name="settings_check_updates_info">Раз в сутки OneBar спрашивает GitHub, вышел ли новый релиз. Запрос уходит только после включения: он не содержит данных устройства, поиска или контактов. Приложение ничего не скачивает и не устанавливает — открывается страница релиза, где решение принимает пользователь.</string>
     <string name="settings_about">О приложении</string>
     <string name="settings_about_description">OneBar — быстрый поиск по приложениям, контактам и интернету. Избранное, история и подсказки всегда под рукой.</string>
     <string name="settings_email">onebar@3406.ru</string>
