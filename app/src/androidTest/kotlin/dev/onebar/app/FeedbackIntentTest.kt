@@ -23,7 +23,7 @@ class FeedbackIntentTest {
         assertEquals(Intent.ACTION_SEND, intent.action)
         assertEquals("text/plain", intent.type)
         assertEquals(Intent.ACTION_SENDTO, intent.selector?.action)
-        assertEquals("mailto:onebar@3406.ru", intent.selector?.data.toString())
+        assertEquals("mailto:", intent.selector?.data.toString())
         assertArrayEquals(arrayOf("onebar@3406.ru"), intent.getStringArrayExtra(Intent.EXTRA_EMAIL))
         assertEquals("Приложение OneBar - обратная связь", intent.getStringExtra(Intent.EXTRA_SUBJECT))
         assertTrue(body.startsWith("Нужна помощь с приложением"))
