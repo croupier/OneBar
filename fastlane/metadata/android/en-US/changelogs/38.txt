@@ -1,0 +1,1 @@
+App and contact skeletons on first open: subtle shimmer while loading, then a smooth replacement with real data without list jumps.
