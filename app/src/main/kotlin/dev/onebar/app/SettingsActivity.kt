@@ -98,7 +98,16 @@ class SettingsActivity : AppCompatActivity() {
         try {
             startActivity(feedbackIntent(this, message))
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.settings_feedback_no_mail_app, Toast.LENGTH_SHORT).show()
+            try {
+                startActivity(
+                    Intent.createChooser(
+                        feedbackShareIntent(this, message),
+                        getString(R.string.settings_feedback_share_title),
+                    ),
+                )
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, R.string.settings_feedback_no_mail_app, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -118,6 +127,32 @@ class SettingsActivity : AppCompatActivity() {
 }
 
 internal fun feedbackIntent(context: Context, message: String): Intent {
+    val email = context.getString(R.string.settings_email)
+    // Часть почтовых клиентов игнорирует extras у SENDTO; selector оставляет выбор только среди почты.
+    return Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+        putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
+        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.settings_feedback_subject))
+        putExtra(Intent.EXTRA_TEXT, feedbackBody(context, message))
+    }
+}
+
+internal fun feedbackShareIntent(context: Context, message: String): Intent {
+    val email = context.getString(R.string.settings_email)
+    val body = buildString {
+        appendLine(context.getString(R.string.settings_feedback_share_recipient, email))
+        appendLine()
+        append(feedbackBody(context, message))
+    }
+    return Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.settings_feedback_subject))
+        putExtra(Intent.EXTRA_TEXT, body)
+    }
+}
+
+private fun feedbackBody(context: Context, message: String): String {
     val versionName = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     val debug = context.getString(
         R.string.settings_debug,
@@ -127,7 +162,7 @@ internal fun feedbackIntent(context: Context, message: String): Intent {
         Build.VERSION.RELEASE,
         Build.VERSION.SDK_INT,
     )
-    val body = buildString {
+    return buildString {
         if (message.isNotBlank()) {
             appendLine(message.trim())
             appendLine()
@@ -135,14 +170,5 @@ internal fun feedbackIntent(context: Context, message: String): Intent {
         appendLine(context.getString(R.string.settings_feedback_notice))
         appendLine()
         append(debug)
-    }
-    val email = context.getString(R.string.settings_email)
-    // Часть почтовых клиентов игнорирует extras у SENDTO; selector оставляет выбор только среди почты.
-    return Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
-        putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
-        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.settings_feedback_subject))
-        putExtra(Intent.EXTRA_TEXT, body)
     }
 }
