@@ -1,0 +1,1 @@
+Configurable limits for apps, contacts, and web search: 50, 300, 500, or 1000. The default is 300; settings persist and immediately update search results.
