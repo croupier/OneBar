@@ -1,0 +1,1 @@
+Smart startup in favorites, recent apps, and alphabetical lists without history. Fixed feedback email delivery and added Mac build and ADB helpers.
