@@ -21,6 +21,11 @@ const loadTracker = () => {
   document.head.appendChild(script);
 };
 
+const stopTracker = () => {
+  document.querySelector("[data-umami-script]")?.remove();
+  window.umami = undefined;
+};
+
 const showBanner = () => banner?.classList.remove("hidden");
 const hideBanner = () => banner?.classList.add("hidden");
 
@@ -47,12 +52,14 @@ document.querySelector("[data-analytics-accept]")?.addEventListener("click", () 
 
 document.querySelector("[data-analytics-decline]")?.addEventListener("click", () => {
   localStorage.setItem(STORAGE_KEY, "declined");
+  stopTracker();
   hideBanner();
 });
 
 document.querySelector("[data-analytics-settings]")?.addEventListener("click", () => {
   localStorage.removeItem(STORAGE_KEY);
-  window.location.reload();
+  showBanner();
+  banner?.querySelector("[data-analytics-accept]")?.focus({ preventScroll: true });
 });
 
 document.querySelectorAll("[data-analytics-event]").forEach((element) => {
