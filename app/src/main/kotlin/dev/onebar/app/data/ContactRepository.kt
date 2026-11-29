@@ -28,6 +28,7 @@ interface ContactRepository {
         favorites: Set<String> = emptySet(),
         favoritesOnly: Boolean = false,
         options: SearchOptions = SearchOptions(),
+        alphabetical: Boolean = false,
     ): List<ContactEntry>
 
     fun byLookupKeys(keys: List<String>): List<ContactEntry>
@@ -128,12 +129,15 @@ class DefaultContactRepository(context: Context) : ContactRepository {
         favorites: Set<String>,
         favoritesOnly: Boolean,
         options: SearchOptions,
+        alphabetical: Boolean,
     ): List<ContactEntry> {
         if (!hasPermission() || limit <= 0 || (favoritesOnly && favorites.isEmpty())) return emptyList()
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
-            val rows = baseRows(HAS_PHONE_ONLY, null, limit, CONTACT_ALPHA_SORT).map(::entryOf)
-            return withNumbers(rankContacts(rows, "", limit, favorites, favoritesOnly))
+            val sortOrder = if (alphabetical) CONTACT_ALPHA_SORT else STARRED_FIRST_SORT
+            val rows = baseRows(HAS_PHONE_ONLY, null, limit, sortOrder).map(::entryOf)
+            val ordered = if (alphabetical) rows.sortedBy { it.name.lowercase() } else rows
+            return withNumbers(rankContacts(ordered, "", limit, favorites, favoritesOnly, options))
         }
 
         // LIKE у провайдера — только грубый фильтр: регистр он складывает по ASCII, а разницу
@@ -493,7 +497,7 @@ class DefaultContactRepository(context: Context) : ContactRepository {
         const val STARRED_FIRST_SORT =
             "${Contacts.STARRED} DESC, ${Contacts.TIMES_CONTACTED} DESC, ${Contacts.DISPLAY_NAME} ASC"
 
-        const val CONTACT_ALPHA_SORT = Contacts.DISPLAY_NAME
+        const val CONTACT_ALPHA_SORT = "${Contacts.DISPLAY_NAME} COLLATE NOCASE ASC"
 
         // Запас для точного ранжирования после грубого LIKE-фильтра провайдера.
         const val MAX_CANDIDATES = 1_000

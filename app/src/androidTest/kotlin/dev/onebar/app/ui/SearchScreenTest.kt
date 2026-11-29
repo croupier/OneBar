@@ -258,10 +258,10 @@ class SearchScreenTest {
         val favoritesToggle = ui.onNodeWithContentDescription(str(R.string.favorites))
 
         favoritesToggle.performClick()
-        field.assertIsNotFocused()
+        field.assertIsFocused()
         favoritesToggle.performClick()
 
-        field.assertIsFocused()
+        field.assertIsNotFocused()
     }
 
     @Test
@@ -296,7 +296,6 @@ class SearchScreenTest {
         ui.waitUntilAtLeastOneExists(hasText("Maps"), TIMEOUT)
         val field = ui.onNode(hasSetTextAction())
 
-        ui.onNodeWithContentDescription(str(R.string.favorites)).performClick()
         pressBack()
 
         assertFalse(exited)
@@ -452,7 +451,6 @@ class SearchScreenTest {
             onOpenSettings = { opened = true },
         )
         ui.waitUntilAtLeastOneExists(hasText("Maps"), TIMEOUT)
-        ui.onNodeWithContentDescription(str(R.string.favorites)).performClick()
 
         swipeHorizontally(0.4f)
 
@@ -660,6 +658,7 @@ class SearchScreenTest {
         )
 
         ui.waitUntilAtLeastOneExists(hasText("Maps"), TIMEOUT)
+        ui.onNodeWithContentDescription(str(R.string.favorites)).performClick()
         ui.onNode(hasSetTextAction()).performImeAction()
         ui.waitUntilAtLeastOneExists(hasTestTag("apps-grid"), TIMEOUT)
 
@@ -695,6 +694,8 @@ class SearchScreenTest {
             history = FakeHistory(recentApps = listOf("com.a", "com.b")),
             favorites = FakeFavorites(apps = listOf("com.b")),
         )
+        ui.waitUntilAtLeastOneExists(hasText("appmaps"), TIMEOUT)
+        ui.onNodeWithContentDescription(str(R.string.favorites)).performClick()
         ui.waitUntilAtLeastOneExists(hasText("Maps"), TIMEOUT)
 
         ui.onNodeWithContentDescription(str(R.string.favorites)).performClick()
@@ -727,6 +728,8 @@ class SearchScreenTest {
             suggestions = FakeSuggestions(replies = mapOf("map" to listOf("maps в яндексе"))),
             favorites = FakeFavorites(apps = listOf("com.a")),
         )
+        ui.waitUntilAtLeastOneExists(hasText("Maps"), TIMEOUT)
+        ui.onNodeWithContentDescription(str(R.string.favorites)).performClick()
         ui.onNode(hasSetTextAction()).performTextInput("map")
         ui.waitUntilAtLeastOneExists(hasText("maps в яндексе"), TIMEOUT)
 
@@ -769,7 +772,6 @@ class SearchScreenTest {
             history = FakeHistory(recentApps = listOf("com.a", "com.b")),
             favorites = FakeFavorites(apps = listOf("com.a", "com.b")),
         )
-        ui.onNodeWithContentDescription(str(R.string.favorites)).performClick()
         ui.waitUntilAtLeastOneExists(hasText("Maps"), TIMEOUT)
 
         ui.onNodeWithText("Maps").performTouchInput { longClick() }
@@ -1221,8 +1223,12 @@ class SearchScreenTest {
     @Test
     fun `строка_журнала_показывает_действие_и_номер`() {
         show(
+            apps = FakeApps(known = listOf(app("com.recent", "Recent"))),
             contacts = FakeContacts(known = listOf(contact(1, "Ann"))),
-            history = FakeHistory(communications = listOf(log(1, "Ann", CommunicationKind.CALL))),
+            history = FakeHistory(
+                recentApps = listOf("com.recent"),
+                communications = listOf(log(1, "Ann", CommunicationKind.CALL)),
+            ),
         )
 
         ui.waitUntilAtLeastOneExists(hasText("Ann"), TIMEOUT)

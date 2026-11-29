@@ -56,6 +56,7 @@ class SearchViewModelTest {
 
         assertTrue(vm.state.value.appsLoading)
         assertTrue(vm.state.value.contactsLoading)
+        assertTrue(vm.state.value.startupLoading)
         assertTrue(vm.state.value.apps.isEmpty())
         assertTrue(vm.state.value.contacts.isEmpty())
 
@@ -63,6 +64,7 @@ class SearchViewModelTest {
 
         assertFalse(vm.state.value.appsLoading)
         assertFalse(vm.state.value.contactsLoading)
+        assertFalse(vm.state.value.startupLoading)
         assertEquals(listOf("Maps"), vm.state.value.apps.map { it.label })
         assertEquals(listOf("Ann"), vm.state.value.contacts.map { it.entry.name })
     }
@@ -78,6 +80,75 @@ class SearchViewModelTest {
 
         assertFalse(vm.state.value.appsLoading)
         assertFalse(vm.state.value.contactsLoading)
+        assertFalse(vm.state.value.startupLoading)
+    }
+
+    @Test
+    fun `умный_старт_показывает_избранные_приложения_вместо_недавних`() = runTest(main.dispatcher) {
+        val vm = viewModel(
+            apps = FakeApps(known = listOf(app("com.a", "A"), app("com.b", "B"), app("com.c", "C"))),
+            history = FakeHistory(recentApps = listOf("com.a", "com.b")),
+            favorites = FakeFavorites(apps = listOf("com.c")),
+        )
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.favoritesMode)
+        assertEquals(listOf("com.c"), vm.state.value.apps.map { it.packageName })
+    }
+
+    @Test
+    fun `умный_старт_показывает_избранные_контакты_без_избранных_приложений`() = runTest(main.dispatcher) {
+        val vm = viewModel(
+            apps = FakeApps(known = listOf(app("com.a", "A"))),
+            contacts = FakeContacts(known = listOf(contact(1, "Ann"), contact(2, "Bob"))),
+            history = FakeHistory(recentApps = listOf("com.a")),
+            favorites = FakeFavorites(contacts = listOf("lookup-2")),
+        )
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.favoritesMode)
+        assertTrue(vm.state.value.apps.isEmpty())
+        assertEquals(listOf("Bob"), vm.state.value.contacts.map { it.entry.name })
+    }
+
+    @Test
+    fun `без_избранного_и_недавних_приложений_старт_показывает_всё_по_алфавиту`() =
+        runTest(main.dispatcher) {
+            val vm = viewModel(
+                apps = FakeApps(
+                    known = listOf(app("com.b", "Beta"), app("com.a", "Alpha"), app("com.c", "Gamma")),
+                ),
+            )
+            advanceUntilIdle()
+
+            assertFalse(vm.state.value.favoritesMode)
+            assertEquals(listOf("Alpha", "Beta", "Gamma"), vm.state.value.apps.map { it.label })
+        }
+
+    @Test
+    fun `без_избранного_и_недавних_приложений_контакты_идут_по_алфавиту`() = runTest(main.dispatcher) {
+        val vm = viewModel(
+            contacts = FakeContacts(known = listOf(contact(1, "Bob"), contact(2, "Ann"))),
+            history = FakeHistory(communications = listOf(log(1, "Bob", CommunicationKind.CALL))),
+        )
+        advanceUntilIdle()
+
+        assertFalse(vm.state.value.favoritesMode)
+        assertEquals(listOf("Ann", "Bob"), vm.state.value.contacts.map { it.entry.name })
+        assertTrue(vm.state.value.contacts.all { it.logKind == null })
+    }
+
+    @Test
+    fun `выключенный_приоритет_истории_не_включает_авто_избранное`() = runTest(main.dispatcher) {
+        val vm = viewModel(
+            apps = FakeApps(known = listOf(app("com.a", "A"), app("com.b", "B"))),
+            favorites = FakeFavorites(apps = listOf("com.b")),
+            searchOptions = MutableStateFlow(SearchOptions(historyFavoritesFirst = false)),
+        )
+        advanceUntilIdle()
+
+        assertFalse(vm.state.value.favoritesMode)
+        assertEquals(listOf("A", "B"), vm.state.value.apps.map { it.label })
     }
 
     @Test
@@ -190,29 +261,27 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `пустой запрос приложений история избранное частота алфавит без дублей`() = runTest(main.dispatcher) {
-        val apps = FakeApps(
-            known = listOf(
-                app("com.alpha", "Alpha"),
-                app("com.hist.old", "Z Old"),
-                app("com.fav.low", "A Fav Low"),
-                app("com.zeta", "Zeta"),
-                app("com.fav.high", "B Fav High"),
-                app("com.hist.new", "Y New"),
-            )
-        )
+    fun `пустой запрос приложений в умном избранном идёт в порядке списка`() = runTest(main.dispatcher) {
         val vm = viewModel(
-            apps = apps,
+            apps = FakeApps(
+                known = listOf(
+                    app("com.alpha", "Alpha"),
+                    app("com.fav.low", "A Fav Low"),
+                    app("com.zeta", "Zeta"),
+                    app("com.fav.high", "B Fav High"),
+                )
+            ),
             history = FakeHistory(
-                recentApps = listOf("com.hist.new", "com.hist.old", "com.fav.high"),
+                recentApps = listOf("com.alpha"),
                 appLaunchCounts = mapOf("com.fav.high" to 20, "com.fav.low" to 5),
             ),
             favorites = FakeFavorites(apps = listOf("com.fav.low", "com.fav.high")),
         )
         advanceUntilIdle()
 
+        assertTrue(vm.state.value.favoritesMode)
         assertEquals(
-            listOf("com.hist.new", "com.hist.old", "com.fav.high", "com.fav.low", "com.alpha", "com.zeta"),
+            listOf("com.fav.low", "com.fav.high"),
             vm.state.value.apps.map { it.packageName },
         )
     }
@@ -220,6 +289,7 @@ class SearchViewModelTest {
     @Test
     fun `пустой запрос контактов история частота избранного алфавит без дублей`() = runTest(main.dispatcher) {
         val vm = viewModel(
+            apps = FakeApps(known = listOf(app("com.recent", "Recent"))),
             contacts = FakeContacts(
                 known = listOf(
                     contact(1, "New"),
@@ -230,6 +300,7 @@ class SearchViewModelTest {
                 )
             ),
             history = FakeHistory(
+                recentApps = listOf("com.recent"),
                 communications = listOf(
                     log(1, "New", CommunicationKind.CALL, timestamp = 200, launchCount = 3),
                     log(1, "New", CommunicationKind.SMS, timestamp = 100, launchCount = 2),
@@ -238,6 +309,8 @@ class SearchViewModelTest {
             ),
             favorites = FakeFavorites(contacts = listOf("lookup-3", "lookup-4")),
         )
+        advanceUntilIdle()
+        vm.onToggleFavoritesMode()
         advanceUntilIdle()
 
         val rows = vm.state.value.contacts
@@ -258,6 +331,8 @@ class SearchViewModelTest {
             history = FakeHistory(recentApps = listOf("com.history")),
             favorites = FakeFavorites(apps = listOf("com.favorite")),
         )
+        advanceUntilIdle()
+        vm.onToggleFavoritesMode()
         advanceUntilIdle()
 
         vm.onQueryChange("maps")
@@ -289,7 +364,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `в самом избранном приложения идут по частоте запуска`() = runTest(main.dispatcher) {
+    fun `в умном избранном приложения идут в порядке списка`() = runTest(main.dispatcher) {
         val vm = viewModel(
             apps = FakeApps(known = listOf(app("com.low", "Low"), app("com.high", "High"))),
             history = FakeHistory(
@@ -299,10 +374,7 @@ class SearchViewModelTest {
         )
         advanceUntilIdle()
 
-        vm.onToggleFavoritesMode()
-        advanceUntilIdle()
-
-        assertEquals(listOf("com.high", "com.low"), vm.state.value.apps.map { it.packageName })
+        assertEquals(listOf("com.low", "com.high"), vm.state.value.apps.map { it.packageName })
     }
 
     @Test
@@ -317,9 +389,6 @@ class SearchViewModelTest {
             ),
             favorites = FakeFavorites(contacts = listOf("lookup-1", "lookup-2")),
         )
-        advanceUntilIdle()
-
-        vm.onToggleFavoritesMode()
         advanceUntilIdle()
 
         assertEquals(listOf("High", "Low"), vm.state.value.contacts.map { it.entry.name })
@@ -353,10 +422,16 @@ class SearchViewModelTest {
     @Test
     fun `контакт из журнала и из избранного показывается один раз`() = runTest(main.dispatcher) {
         val vm = viewModel(
+            apps = FakeApps(known = listOf(app("com.recent", "Recent"))),
             contacts = FakeContacts(known = listOf(contact(1, "Ann"))),
-            history = FakeHistory(communications = listOf(log(1, "Ann", CommunicationKind.SMS))),
+            history = FakeHistory(
+                recentApps = listOf("com.recent"),
+                communications = listOf(log(1, "Ann", CommunicationKind.SMS)),
+            ),
             favorites = FakeFavorites(contacts = listOf("lookup-1")),
         )
+        advanceUntilIdle()
+        vm.onToggleFavoritesMode()
         advanceUntilIdle()
 
         val rows = vm.state.value.contacts
@@ -380,6 +455,9 @@ class SearchViewModelTest {
     fun `набранный запрос ставит избранные вперёд, а в избранном оставляет только избранные`() = runTest(main.dispatcher) {
         val apps = FakeApps(known = listOf(app("com.a", "Maps"), app("com.b", "appmaps")))
         val vm = viewModel(apps = apps, favorites = FakeFavorites(apps = listOf("com.b")))
+        advanceUntilIdle()
+        vm.onToggleFavoritesMode()
+        advanceUntilIdle()
 
         vm.onQueryChange("map")
         advanceUntilIdle()
@@ -396,7 +474,6 @@ class SearchViewModelTest {
             contacts = FakeContacts(known = listOf(contact(1, "Аня"), contact(2, "Анна Петрова"))),
             favorites = FakeFavorites(contacts = listOf("lookup-2")),
         )
-        vm.onToggleFavoritesMode()
         vm.onQueryChange("анна")
         advanceUntilIdle()
 
@@ -409,33 +486,31 @@ class SearchViewModelTest {
             apps = FakeApps(known = listOf(app("com.a", "A"), app("com.b", "B"))),
             favorites = FakeFavorites(apps = listOf("com.b", "com.a")),
         )
-        // Избранное читается асинхронно: до тапа по звезде состояние уже должно быть загружено.
         advanceUntilIdle()
 
-        vm.onToggleFavoritesMode()
-        advanceUntilIdle()
-
+        assertTrue(vm.state.value.favoritesMode)
         assertEquals(listOf("com.b", "com.a"), vm.state.value.apps.map { it.packageName })
     }
 
     @Test
-    fun `выход из избранного возвращает недавние приложения`() = runTest(main.dispatcher) {
+    fun `выход из умного избранного возвращает недавние приложения`() = runTest(main.dispatcher) {
         val vm = viewModel(
             apps = FakeApps(known = listOf(app("com.a", "A"), app("com.b", "B"))),
             history = FakeHistory(recentApps = listOf("com.a", "com.b")),
             favorites = FakeFavorites(apps = listOf("com.b")),
         )
         advanceUntilIdle()
-        assertEquals(listOf("com.a", "com.b"), vm.state.value.apps.map { it.packageName })
-
-        vm.onToggleFavoritesMode()
-        advanceUntilIdle()
+        assertTrue(vm.state.value.favoritesMode)
         assertEquals(listOf("com.b"), vm.state.value.apps.map { it.packageName })
 
         vm.onToggleFavoritesMode()
         advanceUntilIdle()
-        assertFalse(vm.state.value.favoritesMode)
         assertEquals(listOf("com.a", "com.b"), vm.state.value.apps.map { it.packageName })
+
+        vm.onToggleFavoritesMode()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.favoritesMode)
+        assertEquals(listOf("com.b"), vm.state.value.apps.map { it.packageName })
     }
 
     @Test
@@ -461,6 +536,8 @@ class SearchViewModelTest {
             favorites = FakeFavorites(apps = listOf("com.a")),
         )
         advanceUntilIdle()
+        vm.onToggleFavoritesMode()
+        advanceUntilIdle()
 
         vm.onQueryChange("коф")
         vm.onToggleFavoritesMode()
@@ -477,7 +554,7 @@ class SearchViewModelTest {
         val vm = viewModel(favorites = FakeFavorites(apps = listOf("com.a")))
         advanceUntilIdle()
 
-        vm.onToggleFavoritesMode()
+        assertTrue(vm.state.value.favoritesMode)
         assertFalse(vm.state.value.favoritesHint)
     }
 
@@ -801,7 +878,6 @@ class SearchViewModelTest {
         val apps = FakeApps(known = listOf(app("com.a", "Maps"), app("com.b", "appmaps")))
         val vm = viewModel(apps = apps, favorites = FakeFavorites(apps = listOf("com.b")))
         advanceUntilIdle()
-        vm.onToggleFavoritesMode()
         vm.onQueryChange("map")
         advanceUntilIdle()
         assertEquals(listOf("com.b"), vm.state.value.apps.map { it.packageName })
@@ -837,7 +913,6 @@ class SearchViewModelTest {
         val contacts = FakeContacts(known = listOf(contact(1, "Ann"), contact(2, "Anna")))
         val vm = viewModel(contacts = contacts, favorites = FakeFavorites(contacts = listOf("lookup-2")))
         advanceUntilIdle()
-        vm.onToggleFavoritesMode()
         vm.onQueryChange("ann")
         advanceUntilIdle()
         assertEquals(listOf("Anna"), vm.state.value.contacts.map { it.entry.name })

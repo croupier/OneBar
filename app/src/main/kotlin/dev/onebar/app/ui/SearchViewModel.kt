@@ -48,6 +48,7 @@ data class SearchState(
     val query: String = "",
     val apps: List<LaunchableApp> = emptyList(),
     val appsLoading: Boolean = false,
+    val startupLoading: Boolean = false,
     val contacts: List<ContactRowUi> = emptyList(),
     val contactsLoading: Boolean = false,
     val suggestions: List<String> = emptyList(),
@@ -77,14 +78,20 @@ class SearchViewModel(
     private val _state = MutableStateFlow(
         SearchState(
             appsLoading = true,
+            startupLoading = true,
             contactsGranted = contactsInitiallyGranted,
             contactsLoading = contactsInitiallyGranted,
+            searchOptions = searchOptions.value,
         ),
     )
     val state: StateFlow<SearchState> = _state.asStateFlow()
 
     @Volatile private var recentPackages: List<String> = emptyList()
     @Volatile private var appLaunchCounts: Map<String, Int> = emptyMap()
+    private var recentLoaded = false
+    private var favoriteAppsLoaded = false
+    private var favoriteContactsLoaded = false
+    private var startupDecided = false
     private val journal = MutableStateFlow<List<CommunicationEntry>>(emptyList())
 
     private val _menuEntry = MutableStateFlow<ContactEntry?>(null)
@@ -105,7 +112,7 @@ class SearchViewModel(
             searchOptions.collect { options ->
                 val changed = _state.value.searchOptions != options
                 _state.update { it.copy(searchOptions = options) }
-                if (changed) {
+                if (changed && startupDecided) {
                     loadApps(_state.value.query.trim())
                     loadContacts()
                     loadSuggestions(_state.value.query.trim())
@@ -115,19 +122,27 @@ class SearchViewModel(
         viewModelScope.launch {
             history.recentApps.flowOn(io).distinctUntilChanged().collect { packages ->
                 recentPackages = packages
-                if (_state.value.query.isBlank()) loadApps("")
+                if (!recentLoaded) {
+                    recentLoaded = true
+                    decideStartup()
+                    return@collect
+                }
+                if (startupDecided && _state.value.query.isBlank()) {
+                    loadApps("")
+                    loadContacts()
+                }
             }
         }
         viewModelScope.launch {
             history.appLaunchCounts.flowOn(io).distinctUntilChanged().collect { counts ->
                 appLaunchCounts = counts
-                if (_state.value.query.isBlank()) loadApps("")
+                if (startupDecided && _state.value.query.isBlank()) loadApps("")
             }
         }
         viewModelScope.launch {
             history.communications.flowOn(io).distinctUntilChanged().collect { entries ->
                 journal.value = entries
-                if (_state.value.query.isBlank()) loadContacts()
+                if (startupDecided && _state.value.query.isBlank()) loadContacts()
             }
         }
         viewModelScope.launch {
@@ -138,22 +153,43 @@ class SearchViewModel(
         viewModelScope.launch {
             favoritesStore.apps.flowOn(io).distinctUntilChanged().collect { packages ->
                 _state.update { it.copy(favApps = packages) }
-                loadApps(_state.value.query.trim())
+                if (!favoriteAppsLoaded) {
+                    favoriteAppsLoaded = true
+                    decideStartup()
+                    return@collect
+                }
+                if (startupDecided) loadApps(_state.value.query.trim())
             }
         }
         viewModelScope.launch {
             favoritesStore.contacts.flowOn(io).distinctUntilChanged().collect { keys ->
                 _state.update { it.copy(favContactKeys = keys) }
-                loadContacts()
+                if (!favoriteContactsLoaded) {
+                    favoriteContactsLoaded = true
+                    decideStartup()
+                    return@collect
+                }
+                if (startupDecided) loadContacts()
             }
         }
-        loadApps("")
+    }
+
+    private fun decideStartup() {
+        if (startupDecided || !recentLoaded || !favoriteAppsLoaded || !favoriteContactsLoaded) return
+        startupDecided = true
+        val current = _state.value
+        val hasFavorites = current.searchOptions.historyFavoritesFirst &&
+            (current.favApps.isNotEmpty() || current.favContactKeys.isNotEmpty())
+        _state.update { it.copy(favoritesMode = hasFavorites) }
+        loadApps(_state.value.query.trim())
         loadContacts()
+        loadSuggestions(_state.value.query.trim())
     }
 
     fun onQueryChange(raw: String) {
         val trimmed = raw.trim()
         _state.update { it.copy(query = raw) }
+        if (!startupDecided) return
         loadApps(trimmed)
         loadContacts()
         loadSuggestions(trimmed)
@@ -172,25 +208,35 @@ class SearchViewModel(
         val candidateLimit = maxOf(limit, APP_SEARCH_CANDIDATES)
         appsJob = viewModelScope.launch(io) {
             try {
-                val candidates = apps.matching(
-                    trimmed,
-                    candidateLimit,
-                    favorites,
-                    favoritesMode,
-                    options,
-                )
-                val extraPackages = (if (historyFirst && !favoritesMode) recentPackages else emptyList()) +
-                    current.favApps
-                val extra = apps.byPackages(extraPackages)
-                val found = orderApps(
-                    all = (candidates + extra).distinctBy { it.packageName },
-                    query = trimmed,
-                    limit = limit,
-                    favorites = favorites,
-                    favoritesMode = favoritesMode,
-                    historyFirst = historyFirst,
-                    favoriteOrder = current.favApps,
-                )
+                val found = if (trimmed.isEmpty()) {
+                    when {
+                        favoritesMode -> apps.byPackages(current.favApps).take(limit)
+                        recentPackages.isNotEmpty() -> apps.byPackages(recentPackages).take(limit)
+                        else -> apps.matching("", limit, favorites, false, options)
+                            .sortedBy { it.label.lowercase() }
+                            .take(limit)
+                    }
+                } else {
+                    val candidates = apps.matching(
+                        trimmed,
+                        candidateLimit,
+                        favorites,
+                        favoritesMode,
+                        options,
+                    )
+                    val extraPackages = (if (historyFirst && !favoritesMode) recentPackages else emptyList()) +
+                        current.favApps
+                    val extra = apps.byPackages(extraPackages)
+                    orderApps(
+                        all = (candidates + extra).distinctBy { it.packageName },
+                        query = trimmed,
+                        limit = limit,
+                        favorites = favorites,
+                        favoritesMode = favoritesMode,
+                        historyFirst = historyFirst,
+                        favoriteOrder = current.favApps,
+                    )
+                }
                 _state.update {
                     if (generation == appsGeneration && it.query.trim() == trimmed &&
                         it.favoritesMode == favoritesMode && it.searchOptions == options
@@ -198,12 +244,19 @@ class SearchViewModel(
                         it.copy(apps = found, appsLoading = false)
                     } else it
                 }
+                settleStartupLoading()
             } finally {
                 if (generation == appsGeneration) {
                     _state.update { it.copy(appsLoading = false) }
+                    settleStartupLoading()
                 }
             }
         }
+    }
+
+    private fun settleStartupLoading() {
+        if (!_state.value.startupLoading) return
+        _state.update { it.copy(startupLoading = it.appsLoading || it.contactsLoading) }
     }
 
     private fun orderApps(
@@ -248,6 +301,7 @@ class SearchViewModel(
 
     /** Тап по звезде: тот же экран, только списки фильтруются по избранному. */
     fun onToggleFavoritesMode() {
+        if (!startupDecided) return
         val current = _state.value
         if (!current.favoritesMode && current.favApps.isEmpty() && current.favContactKeys.isEmpty()) {
             // Пустое избранное показывать нечем: остаёмся на основном экране, меняет его только попап.
@@ -414,14 +468,19 @@ class SearchViewModel(
                 apps.invalidate()
                 apps.byPackages(snapshot)
             }
+            if (!startupDecided) {
+                decideStartup()
+                return@launch
+            }
             loadApps(_state.value.query.trim())
+            loadContacts()
         }
     }
 
     private fun updateContactsPermission(granted: Boolean) {
         if (granted) {
             _state.update { it.copy(contactsGranted = true, contactsLoading = true) }
-            loadContacts()
+            if (startupDecided) loadContacts() else decideStartup()
         } else {
             clearContacts()
         }
@@ -432,6 +491,7 @@ class SearchViewModel(
         contactsGeneration++
         _menuEntry.value = null
         _state.update { it.copy(contactsGranted = false, contacts = emptyList(), contactsLoading = false) }
+        settleStartupLoading()
     }
 
     private fun loadContacts() {
@@ -458,7 +518,14 @@ class SearchViewModel(
                     ensureActive()
                     if (generation != contactsGeneration) return@withLock
                     if (trimmed.isEmpty()) {
-                        val base = contacts.search("", candidateLimit)
+                        val base = contacts.search(
+                            query = "",
+                            limit = candidateLimit,
+                            favorites = favorites,
+                            favoritesOnly = favoritesMode,
+                            options = options,
+                            alphabetical = recentPackages.isEmpty(),
+                        )
                         val entries = journal.value
                         val recent = contacts.byLookupKeys(
                             entries.map { it.lookupKey }.distinct().filter { it.isNotBlank() },
@@ -466,19 +533,15 @@ class SearchViewModel(
                         val favorite = contacts.byLookupKeys(current.favContactKeys)
                         if (generation != contactsGeneration) return@withLock
                         val cached = (base + recent + favorite).distinctBy { it.contactId }
-                        val rows = if (favoritesMode || !historyFirst) {
-                            orderContacts(
-                                all = cached,
-                                query = "",
-                                limit = limit,
-                                favorites = favorites,
-                                favoritesMode = favoritesMode,
-                                historyFirst = historyFirst,
-                                favoriteOrder = current.favContactKeys,
-                            ).map { ContactRowUi(it) }
-                        } else {
-                            blankQueryRows(entries, cached, current.favContactKeys, limit)
-                        }
+                        val rows = blankContactRows(
+                            entries = entries,
+                            cached = cached,
+                            favoritesMode = favoritesMode,
+                            favorites = favorites,
+                            options = options,
+                            favoriteOrder = current.favContactKeys,
+                            limit = limit,
+                        )
                         _state.update {
                             if (generation == contactsGeneration && it.query.isBlank() &&
                                 it.favoritesMode == favoritesMode && it.searchOptions == options
@@ -486,6 +549,7 @@ class SearchViewModel(
                                 it.copy(contacts = rows, contactsLoading = false)
                             } else it
                         }
+                        settleStartupLoading()
                     } else {
                         val base = contacts.search(
                             trimmed,
@@ -520,14 +584,43 @@ class SearchViewModel(
                                 it.copy(contacts = ordered.map { contact -> contactRow(contact) }, contactsLoading = false)
                             } else it
                         }
+                        settleStartupLoading()
                     }
                 }
             } finally {
                 if (generation == contactsGeneration) {
                     _state.update { it.copy(contactsLoading = false) }
+                    settleStartupLoading()
                 }
             }
         }
+    }
+
+    private fun blankContactRows(
+        entries: List<CommunicationEntry>,
+        cached: List<ContactEntry>,
+        favoritesMode: Boolean,
+        favorites: Set<String>,
+        options: SearchOptions,
+        favoriteOrder: List<String>,
+        limit: Int,
+    ): List<ContactRowUi> = when {
+        favoritesMode || !options.historyFavoritesFirst -> orderContacts(
+            all = cached,
+            query = "",
+            limit = limit,
+            favorites = favorites,
+            favoritesMode = favoritesMode,
+            historyFirst = options.historyFavoritesFirst,
+            favoriteOrder = favoriteOrder,
+        ).map(::ContactRowUi)
+
+        recentPackages.isEmpty() -> cached
+            .sortedBy { it.name.lowercase() }
+            .take(limit)
+            .map(::ContactRowUi)
+
+        else -> blankQueryRows(entries, cached, favoriteOrder, limit)
     }
 
     private fun orderContacts(
