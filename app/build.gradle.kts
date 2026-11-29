@@ -11,7 +11,7 @@ import java.util.Properties
 //   Итерации одной задачи версию повторно не поднимают. versionCode — не semver: +1 на
 //   каждый раздаваемый билд.
 val appVersion = "0.17.0"
-val appVersionCode = 36
+val appVersionCode = 37
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
