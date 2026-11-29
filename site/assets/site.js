@@ -26,7 +26,8 @@ const demoCount = document.querySelector("[data-demo-count]");
 
 const normalize = (value) => value.toLocaleLowerCase("ru").replaceAll("ё", "е").trim();
 
-demoInput?.addEventListener("input", () => {
+const updateDemo = () => {
+  if (!demoInput) return;
   const query = normalize(demoInput.value);
   let visible = 0;
 
@@ -44,10 +45,42 @@ demoInput?.addEventListener("input", () => {
 
   if (demoEmpty) demoEmpty.classList.toggle("hidden", visible !== 0);
   if (demoCount) demoCount.textContent = String(visible);
-});
+};
+
+demoInput?.addEventListener("input", updateDemo);
 
 demoInput?.addEventListener("change", () => {
   window.onebarTrack?.("demo_search", { results: Number(demoCount?.textContent || 0) });
+});
+
+document.querySelectorAll("[data-demo-query]").forEach((button) => {
+  button.addEventListener("click", () => {
+    if (!demoInput) return;
+    demoInput.value = button.dataset.demoQuery || "";
+    updateDemo();
+    window.onebarTrack?.("demo_search", {
+      results: Number(demoCount?.textContent || 0),
+      source: "suggestion",
+    });
+  });
+});
+
+const faqItems = [...document.querySelectorAll("[data-faq-item]")];
+faqItems.forEach((item) => {
+  item.addEventListener("click", (event) => {
+    if (event.target.closest("a, button, code, p, summary")) return;
+    event.preventDefault();
+    const shouldOpen = !item.open;
+    faqItems.forEach((other) => { other.open = false; });
+    item.open = shouldOpen;
+  });
+
+  item.addEventListener("toggle", () => {
+    if (!item.open) return;
+    faqItems.forEach((other) => {
+      if (other !== item) other.open = false;
+    });
+  });
 });
 
 const revealItems = document.querySelectorAll(".reveal");

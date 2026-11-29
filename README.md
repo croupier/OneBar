@@ -42,7 +42,7 @@ OneBar — небольшой некоммерческий Android-проект 
 <table>
   <tr>
     <td><img src="site/assets/screenshots/search.png" width="220" alt="Поиск OneBar"></td>
-    <td><img src="site/assets/screenshots/favorites.png" width="220" alt="Избранное OneBar"></td>
+    <td><img src="site/assets/screenshots/favorites-v2.png" width="220" alt="Избранное OneBar"></td>
     <td><img src="site/assets/screenshots/settings.png" width="220" alt="Настройки OneBar"></td>
   </tr>
 </table>

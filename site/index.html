@@ -181,8 +181,8 @@
         </div>
       </div>
       <div class="border-t border-white/10">
-        <div class="site-container flex flex-wrap items-center justify-center gap-x-10 gap-y-4 py-5 text-xs font-semibold uppercase tracking-[0.16em] text-white/45 sm:text-sm">
-          <span>Приложения</span><span class="text-lime">•</span><span>Контакты</span><span class="text-lime">•</span><span>Веб-поиск</span><span class="text-lime">•</span><span>История</span><span class="text-lime">•</span><span>Избранное</span>
+        <div class="site-container flex flex-wrap items-center justify-center gap-x-8 gap-y-4 py-5 text-xs font-semibold uppercase tracking-[0.16em] text-white/45 sm:gap-x-10 sm:text-sm">
+          <a href="#features" class="transition-colors hover:text-lime">Приложения</a><span class="text-lime" aria-hidden="true">•</span><a href="#features" class="transition-colors hover:text-lime">Контакты</a><span class="text-lime" aria-hidden="true">•</span><a href="#demo" class="transition-colors hover:text-lime">Веб-поиск</a><span class="text-lime" aria-hidden="true">•</span><a href="#features" class="transition-colors hover:text-lime">История</a><span class="text-lime" aria-hidden="true">•</span><a href="#features" class="transition-colors hover:text-lime">Избранное</a>
         </div>
       </div>
     </section>
@@ -242,9 +242,9 @@
           <h2 class="text-balance font-display text-4xl font-semibold leading-tight tracking-[-0.035em] sm:text-5xl">Наберите пару букв</h2>
           <p class="mt-6 max-w-lg text-lg leading-relaxed text-white/65">Посмотрите, как один запрос собирает разные типы результатов. Демо работает на вымышленных данных и ничего не отправляет.</p>
           <div class="mt-8 flex flex-wrap gap-2 text-sm">
-            <span class="rounded-full border border-white/15 px-4 py-2 text-white/75">карты</span>
-            <span class="rounded-full border border-white/15 px-4 py-2 text-white/75">марина</span>
-            <span class="rounded-full border border-white/15 px-4 py-2 text-white/75">почта</span>
+            <button type="button" data-demo-query="карты" class="rounded-full border border-white/15 px-4 py-2 text-white/75 transition-colors hover:border-lime/45 hover:text-lime">карты</button>
+            <button type="button" data-demo-query="марина" class="rounded-full border border-white/15 px-4 py-2 text-white/75 transition-colors hover:border-lime/45 hover:text-lime">марина</button>
+            <button type="button" data-demo-query="почта" class="rounded-full border border-white/15 px-4 py-2 text-white/75 transition-colors hover:border-lime/45 hover:text-lime">почта</button>
           </div>
           <p class="mt-8 text-sm text-white/45">Подсказки: запросы не сохраняются. При включённой веб-аналитике передаётся только количество результатов.</p>
         </div>
@@ -321,7 +321,7 @@
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="size-12"><path d="M12 3 5 6v5c0 4.5 2.8 8.1 7 10 4.2-1.9 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
             </div>
             <div class="mt-8 grid grid-cols-3 divide-x divide-line text-center">
-              <div><p class="font-display text-2xl font-semibold">0</p><p class="mt-1 text-xs text-muted">READ_CALL_LOG<br>и READ_SMS</p></div>
+              <div><p class="font-display text-2xl font-semibold">0</p><p class="mt-1 text-xs text-muted">не читает<br>звонки и SMS</p></div>
               <div><p class="font-display text-2xl font-semibold">1</p><p class="mt-1 text-xs text-muted">переключатель<br>аналитики</p></div>
               <div><p class="font-display text-2xl font-semibold">MIT</p><p class="mt-1 text-xs text-muted">открытая<br>лицензия</p></div>
             </div>
@@ -357,7 +357,7 @@
             <figcaption class="flex items-center justify-between px-2 py-4"><span class="font-bold">Поиск</span><span class="text-sm text-muted">Всё в одной строке</span></figcaption>
           </figure>
           <figure class="reveal overflow-hidden rounded-[2rem] border border-line bg-paper p-4" style="transition-delay: 80ms">
-            <img src="./assets/screenshots/favorites.png" alt="Экран избранного OneBar" width="540" height="1200" loading="lazy" class="aspect-[1/2] w-full rounded-[1.4rem] bg-[#e8eee4] object-cover">
+            <img src="./assets/screenshots/favorites-v2.png" alt="Экран избранного OneBar" width="720" height="1440" loading="lazy" class="aspect-[1/2] w-full rounded-[1.4rem] bg-[#e8eee4] object-cover">
             <figcaption class="flex items-center justify-between px-2 py-4"><span class="font-bold">Избранное</span><span class="text-sm text-muted">Контакты размыты</span></figcaption>
           </figure>
           <figure class="reveal overflow-hidden rounded-[2rem] border border-line bg-paper p-4" style="transition-delay: 160ms">
@@ -374,7 +374,7 @@
           <p class="mb-4 text-sm font-bold uppercase tracking-[0.18em] text-forest-light">Небольшой честный проект</p>
           <h2 class="text-balance font-display text-4xl font-semibold leading-tight tracking-[-0.035em] sm:text-5xl">Учебный проект.<br>Открытый код.<br>Всегда бесплатно.</h2>
           <p class="mt-6 max-w-xl text-lg leading-relaxed text-forest/70">OneBar создаётся как личный Android-проект: чтобы попробовать Compose, поиск, локальные хранилища и продуманный Android UX. Никаких планов продавать приложение или показывать рекламу.</p>
-          <a href="https://pay.mysbertips.ru/55147326" target="_blank" rel="noopener noreferrer" data-analytics-event="donate_click" class="mt-5 inline-flex items-center gap-2 text-sm text-forest/60 transition-colors hover:text-forest" aria-label="Чирикнуть на развитие OneBar — добровольный донат от 10 рублей">
+          <a href="https://pay.mysbertips.ru/55147326" target="_blank" rel="noopener noreferrer" data-analytics-event="donate_click" class="mt-5 inline-flex w-fit items-center gap-2 rounded-full border border-forest/15 bg-paper/30 px-3 py-1.5 text-sm text-forest/60 transition-colors hover:border-forest/35 hover:text-forest" aria-label="Чирикнуть на развитие OneBar — добровольный донат от 10 рублей">
             <img src="./assets/chirik.svg" alt="" width="24" height="24" class="shrink-0">
             <span>Чирикнуть на развитие <span class="text-forest/45">· от 10 ₽</span></span>
           </a>
@@ -447,29 +447,29 @@
           <a href="https://github.com/croupier/OneBar/issues" target="_blank" rel="noopener noreferrer" class="mt-6 inline-flex items-center gap-2 text-sm font-bold text-forest">Задать вопрос <span aria-hidden="true">↗</span></a>
         </div>
         <div class="reveal divide-y divide-line border-y border-line">
-          <details class="group py-6">
+          <details data-faq-item class="group cursor-pointer py-6">
             <summary class="flex list-none items-center justify-between gap-6 text-lg font-bold">Почему приложения нет в Google Play?<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="faq-chevron size-5 shrink-0 text-muted"><path d="m6 9 6 6 6-6"/></svg></summary>
-            <p class="mt-4 max-w-2xl leading-relaxed text-muted">Проект некоммерческий и учебный. Для первой публикации выбраны GitHub Releases и свободные Android-каталоги: это проще, дешевле и лучше соответствует идее открытого исходного кода. Google Play не исключён навсегда, но сейчас не планируется.</p>
+            <p class="mt-4 max-w-2xl cursor-text leading-relaxed text-muted">Проект некоммерческий и учебный. Для первой публикации выбраны GitHub Releases и свободные Android-каталоги: это проще, дешевле и лучше соответствует идее открытого исходного кода. Google Play не исключён навсегда, но сейчас не планируется.</p>
           </details>
-          <details class="group py-6">
+          <details data-faq-item class="group cursor-pointer py-6">
             <summary class="flex list-none items-center justify-between gap-6 text-lg font-bold">OneBar читает мои SMS или звонки?<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="faq-chevron size-5 shrink-0 text-muted"><path d="m6 9 6 6 6-6"/></svg></summary>
-            <p class="mt-4 max-w-2xl leading-relaxed text-muted">Нет. OneBar не запрашивает <code>READ_SMS</code> и <code>READ_CALL_LOG</code>. В истории коммуникаций появляются только действия, которые вы сами открыли через OneBar: например, экран набора номера или новый SMS.</p>
+            <p class="mt-4 max-w-2xl cursor-text leading-relaxed text-muted">Нет. OneBar не запрашивает <code>READ_SMS</code> и <code>READ_CALL_LOG</code>. В истории коммуникаций появляются только действия, которые вы сами открыли через OneBar: например, экран набора номера или новый SMS.</p>
           </details>
-          <details class="group py-6">
+          <details data-faq-item class="group cursor-pointer py-6">
             <summary class="flex list-none items-center justify-between gap-6 text-lg font-bold">Какие данные попадают в аналитику?<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="faq-chevron size-5 shrink-0 text-muted"><path d="m6 9 6 6 6-6"/></svg></summary>
-            <p class="mt-4 max-w-2xl leading-relaxed text-muted">Только если вы включили её в настройках. AppMetrica получает технические сведения об устройстве, сессии и обезличенные события вроде «открыто приложение» или «выполнен поиск». Тексты запросов, имена, номера и содержимое сообщений не отправляются. События можно посмотреть в документации для разработчика.</p>
+            <p class="mt-4 max-w-2xl cursor-text leading-relaxed text-muted">Только если вы включили её в настройках. AppMetrica получает технические сведения об устройстве, сессии и обезличенные события вроде «открыто приложение» или «выполнен поиск». Тексты запросов, имена, номера и содержимое сообщений не отправляются. События можно посмотреть в документации для разработчика.</p>
           </details>
-          <details class="group py-6">
+          <details data-faq-item class="group cursor-pointer py-6">
             <summary class="flex list-none items-center justify-between gap-6 text-lg font-bold">Будет ли OneBar работать без интернета?<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="faq-chevron size-5 shrink-0 text-muted"><path d="m6 9 6 6 6-6"/></svg></summary>
-            <p class="mt-4 max-w-2xl leading-relaxed text-muted">Да. Установленные приложения, контакты, история и избранное доступны локально. Веб-подсказки требуют подключения к сети. Сам поиск по контактам и приложениям не зависит от Google Play Services.</p>
+            <p class="mt-4 max-w-2xl cursor-text leading-relaxed text-muted">Да. Установленные приложения, контакты, история и избранное доступны локально. Веб-подсказки требуют подключения к сети. Сам поиск по контактам и приложениям не зависит от Google Play Services.</p>
           </details>
-          <details class="group py-6">
+          <details data-faq-item class="group cursor-pointer py-6">
             <summary class="flex list-none items-center justify-between gap-6 text-lg font-bold">Как обновлять приложение?<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="faq-chevron size-5 shrink-0 text-muted"><path d="m6 9 6 6 6-6"/></svg></summary>
-            <p class="mt-4 max-w-2xl leading-relaxed text-muted">Скачайте новый APK из GitHub Releases и установите поверх предыдущего. Если APK подписан тем же ключом, данные сохранятся. После появления во F-Droid или IzzyOnDroid обновления можно будет получать через выбранный каталог.</p>
+            <p class="mt-4 max-w-2xl cursor-text leading-relaxed text-muted">Скачайте новый APK из GitHub Releases и установите поверх предыдущего. Если APK подписан тем же ключом, данные сохранятся. После появления во F-Droid или IzzyOnDroid обновления можно будет получать через выбранный каталог.</p>
           </details>
-          <details class="group py-6">
+          <details data-faq-item class="group cursor-pointer py-6">
             <summary class="flex list-none items-center justify-between gap-6 text-lg font-bold">Можно ли повлиять на развитие?<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="faq-chevron size-5 shrink-0 text-muted"><path d="m6 9 6 6 6-6"/></svg></summary>
-            <p class="mt-4 max-w-2xl leading-relaxed text-muted">Конечно. Сообщайте об ошибках, предлагайте улучшения и отправляйте pull request. Перед большой правкой лучше обсудить её в issue, чтобы не делать работу впустую. А если захочется сказать спасибо деньгами — <a href="https://pay.mysbertips.ru/55147326" target="_blank" rel="noopener noreferrer" data-analytics-event="donate_click" class="font-medium text-forest underline decoration-forest/25 underline-offset-4 transition-colors hover:decoration-forest">чирикните на развитие от 10 ₽</a>.</p>
+            <p class="mt-4 max-w-2xl cursor-text leading-relaxed text-muted">Конечно. Сообщайте об ошибках, предлагайте улучшения и отправляйте pull request. Перед большой правкой лучше обсудить её в issue, чтобы не делать работу впустую. А если захочется сказать спасибо деньгами — <a href="https://pay.mysbertips.ru/55147326" target="_blank" rel="noopener noreferrer" data-analytics-event="donate_click" class="font-medium text-forest underline decoration-forest/25 underline-offset-4 transition-colors hover:decoration-forest">чирикните на развитие от 10 ₽</a>.</p>
           </details>
         </div>
       </div>
