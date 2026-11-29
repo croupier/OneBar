@@ -48,6 +48,39 @@ class SearchViewModelTest {
     )
 
     @Test
+    fun `первый_кадр_ждёт_приложения_и_контакты_а_затем_показывает_данные`() = runTest(main.dispatcher) {
+        val vm = viewModel(
+            apps = FakeApps(known = listOf(app("com.a", "Maps"))),
+            contacts = FakeContacts(known = listOf(contact(1, "Ann"))),
+        )
+
+        assertTrue(vm.state.value.appsLoading)
+        assertTrue(vm.state.value.contactsLoading)
+        assertTrue(vm.state.value.apps.isEmpty())
+        assertTrue(vm.state.value.contacts.isEmpty())
+
+        advanceUntilIdle()
+
+        assertFalse(vm.state.value.appsLoading)
+        assertFalse(vm.state.value.contactsLoading)
+        assertEquals(listOf("Maps"), vm.state.value.apps.map { it.label })
+        assertEquals(listOf("Ann"), vm.state.value.contacts.map { it.entry.name })
+    }
+
+    @Test
+    fun `после_первой_загрузки_пустой_поиск_не_включает_скелетоны`() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.onQueryChange("zzz")
+        advanceUntilIdle()
+        vm.onQueryChange("")
+
+        assertFalse(vm.state.value.appsLoading)
+        assertFalse(vm.state.value.contactsLoading)
+    }
+
+    @Test
     fun `изменение_опций_поиска_пересчитывает_результат`() = runTest(main.dispatcher) {
         val options = MutableStateFlow(SearchOptions(contains = false))
         val vm = viewModel(
@@ -642,13 +675,16 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         assertFalse(vm.state.value.contactsGranted)
+        assertFalse(vm.state.value.contactsLoading)
         assertTrue(vm.state.value.contacts.isEmpty())
 
         contacts.granted = true
         vm.onContactsPermissionResult(true)
+        assertTrue(vm.state.value.contactsLoading)
         advanceUntilIdle()
 
         assertTrue(vm.state.value.contactsGranted)
+        assertFalse(vm.state.value.contactsLoading)
         assertEquals(listOf("Ann"), vm.state.value.contacts.map { it.entry.name })
     }
 
