@@ -2,10 +2,6 @@ package dev.onebar.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -93,29 +89,25 @@ internal class SwipeRowController {
 
 @Composable
 internal fun ContactsSection(
-    state: SearchState,
+    contacts: List<ContactRowUi>,
+    granted: Boolean,
+    favoritesMode: Boolean,
+    favoriteKeys: Set<String>,
+    actions: ContactsUiActions,
     modifier: Modifier,
-    swipeRows: SwipeRowController,
-    smsIcon: HandlerIcon?,
-    callIcon: HandlerIcon?,
-    onRequestPermission: () -> Unit,
-    onSms: (ContactEntry) -> Unit,
-    onCall: (ContactEntry) -> Unit,
-    onOpen: (ContactEntry) -> Unit,
-    onMenu: (ContactEntry) -> Unit,
 ) {
-    if (!state.contactsGranted) {
+    if (!granted) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.contacts_denied), modifier = Modifier.weight(1f))
-            Button(onClick = onRequestPermission) { Text(stringResource(R.string.allow)) }
+            Button(onClick = { actions.onRequestPermission() }) { Text(stringResource(R.string.allow)) }
         }
         return
     }
-    if (state.contacts.isEmpty()) return
+    if (contacts.isEmpty()) return
 
     Column(modifier = modifier) {
         LazyColumn(
@@ -123,18 +115,12 @@ internal fun ContactsSection(
             verticalArrangement = Arrangement.spacedBy(CONTACT_ROW_GAP),
             contentPadding = PaddingValues(bottom = CONTACT_LIST_BOTTOM),
         ) {
-            items(state.contacts, key = { "contact:${it.entry.contactId}" }) { row ->
+            items(contacts, key = { "contact:${it.entry.contactId}" }) { row ->
                 ContactRow(
                     row = row,
                     rowKey = "contact:${row.entry.contactId}",
-                    swipeRows = swipeRows,
-                    smsIcon = smsIcon,
-                    callIcon = callIcon,
-                    favorite = !state.favoritesMode && row.entry.lookupKey in state.favContactKeys,
-                    onSms = { onSms(row.entry) },
-                    onCall = { onCall(row.entry) },
-                    onOpen = { onOpen(row.entry) },
-                    onMenu = { onMenu(row.entry) },
+                    actions = actions,
+                    favorite = !favoritesMode && row.entry.lookupKey in favoriteKeys,
                 )
             }
         }
@@ -302,20 +288,10 @@ private fun ContactSkeletonRow(color: Color, pulse: Float, index: Int) {
     }
 }
 
+// Скоростная ветка: вместо бесконечного трана (перерисовка всего скелетона каждый кадр) —
+// статичная прозрачность.
 @Composable
-private fun rememberSkeletonPulse(): Float {
-    val transition = rememberInfiniteTransition(label = "skeletonPulse")
-    val alpha by transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "skeletonAlpha",
-    )
-    return alpha
-}
+private fun rememberSkeletonPulse(): Float = 0.7f
 
 /** Приложения вертикальным списком строго по четыре плитки в ряду. */
 @Composable
@@ -323,8 +299,7 @@ fun AppsGridSection(
     apps: List<LaunchableApp>,
     rows: Int,
     favoritePackages: Set<String>,
-    onOpen: (LaunchableApp) -> Unit,
-    onMenu: (LaunchableApp) -> Unit,
+    actions: AppUiActions,
     modifier: Modifier = Modifier,
 ) {
     if (apps.isEmpty()) return
@@ -353,9 +328,8 @@ fun AppsGridSection(
                         AppItem(
                             app = app,
                             favorite = app.packageName in favoritePackages,
-                            onClick = { onOpen(app) },
-                            onLongClick = { onMenu(app) },
-                            modifier = Modifier.testTag("grid-app-slot-${app.packageName}"),
+                            actions = actions,
+                            slotTag = "grid-app-slot-${app.packageName}",
                         )
                     }
                     repeat(APP_GRID_COLUMNS - rowApps.size) {
@@ -371,37 +345,32 @@ fun AppsGridSection(
 private fun ContactRow(
     row: ContactRowUi,
     rowKey: String,
-    swipeRows: SwipeRowController,
-    smsIcon: HandlerIcon?,
-    callIcon: HandlerIcon?,
+    actions: ContactsUiActions,
     favorite: Boolean,
-    onSms: () -> Unit,
-    onCall: () -> Unit,
-    onOpen: () -> Unit,
-    onMenu: () -> Unit,
 ) {
-    val canAct = row.entry.number != null
+    val entry = row.entry
+    val canAct = entry.number != null
     // Подпись строки журнала собирается здесь, а не во ViewModel: названия действий локализуемы.
     val detail = when {
         row.logKind != null -> {
             val kind = stringResource(
                 if (row.logKind == CommunicationKind.CALL) R.string.caption_call else R.string.caption_sms
             )
-            "$kind · ${row.logTime} · ${row.entry.number}"
+            "$kind · ${row.logTime} · ${entry.number}"
         }
-        else -> row.entry.number.orEmpty()
+        else -> entry.number.orEmpty()
     }
     SwipeableRow(
         rowKey = rowKey,
-        swipeRows = swipeRows,
+        swipeRows = actions.swipeRows,
         enabled = canAct,
-        onTrigger = onCall,
+        onTrigger = { actions.onCall(entry) },
         action = {
             ActionIcon(
-                handler = callIcon,
+                handler = actions.callIcon,
                 fallbackIcon = painterResource(R.drawable.ic_call),
                 contentDescription = stringResource(R.string.call_action),
-                onClick = onCall,
+                onClick = { actions.onCall(entry) },
                 modifier = Modifier.testTag("swipe-action-call-$rowKey"),
             )
         },
@@ -418,7 +387,7 @@ private fun ContactRow(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(start = ContactContentStart, end = ContactContentEnd)
-                    .combinedClickable(onClick = onOpen, onLongClick = onMenu),
+                    .combinedClickable(onClick = { actions.onOpen(entry) }, onLongClick = { actions.onMenu(entry) }),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -428,10 +397,10 @@ private fun ContactRow(
                     ),
                 ) {
                     ContactAvatar(
-                        contactId = row.entry.contactId,
-                        name = row.entry.name,
-                        photoUri = row.entry.photoUri,
-                        modifier = Modifier.testTag("contact-avatar-${row.entry.contactId}"),
+                        contactId = entry.contactId,
+                        name = entry.name,
+                        photoUri = entry.photoUri,
+                        modifier = Modifier.testTag("contact-avatar-${entry.contactId}"),
                     )
                     if (favorite) {
                         Icon(
@@ -450,7 +419,7 @@ private fun ContactRow(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        text = row.entry.name,
+                        text = entry.name,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -469,19 +438,19 @@ private fun ContactRow(
                 if (canAct) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ActionIcon(
-                            handler = smsIcon,
+                            handler = actions.smsIcon,
                             fallbackIcon = painterResource(R.drawable.ic_sms),
                             contentDescription = stringResource(R.string.sms_action),
-                            onClick = onSms,
+                            onClick = { actions.onSms(entry) },
                             modifier = Modifier.testTag("swipe-action-sms-$rowKey"),
                             plateModifier = Modifier.testTag("swipe-plate-sms-$rowKey"),
                             caption = if (labels) stringResource(R.string.caption_sms) else null,
                         )
                         ActionIcon(
-                            handler = callIcon,
+                            handler = actions.callIcon,
                             fallbackIcon = painterResource(R.drawable.ic_call),
                             contentDescription = stringResource(R.string.call_action),
-                            onClick = onCall,
+                            onClick = { actions.onCall(entry) },
                             modifier = Modifier.testTag("swipe-action-call-$rowKey"),
                             plateModifier = Modifier.testTag("swipe-plate-call-$rowKey"),
                             caption = if (labels) stringResource(R.string.caption_call) else null,
@@ -670,13 +639,11 @@ private const val ACTION_HOLD_MS = 100L
 
 @Composable
 internal fun WebSuggestionsSection(
-    state: SearchState,
+    suggestions: List<String>,
     rows: Int,
-    swipeRows: SwipeRowController,
-    onPick: (String) -> Unit,
-    onSearch: (WebEngine, String) -> Unit,
+    actions: WebUiActions,
 ) {
-    if (state.suggestions.isEmpty()) return
+    if (suggestions.isEmpty()) return
 
     LazyColumn(
         modifier = Modifier
@@ -684,13 +651,11 @@ internal fun WebSuggestionsSection(
             .height(ROW_HEIGHT * rows)
             .testTag("web-suggestions"),
     ) {
-        items(state.suggestions, key = { "web:$it" }) { suggestion ->
+        items(suggestions, key = { "web:$it" }) { suggestion ->
             WebRow(
                 text = suggestion,
                 rowKey = "web:$suggestion",
-                swipeRows = swipeRows,
-                onPick = { onPick(suggestion) },
-                onSearch = { engine -> onSearch(engine, suggestion) },
+                actions = actions,
             )
         }
     }
@@ -700,22 +665,20 @@ internal fun WebSuggestionsSection(
 private fun WebRow(
     text: String,
     rowKey: String,
-    swipeRows: SwipeRowController,
-    onPick: () -> Unit,
-    onSearch: (WebEngine) -> Unit,
+    actions: WebUiActions,
 ) {
     SwipeableRow(
         rowKey = rowKey,
-        swipeRows = swipeRows,
+        swipeRows = actions.swipeRows,
         enabled = true,
-        onTrigger = { onSearch(WebEngine.GOOGLE) },
+        onTrigger = { actions.onSearch(WebEngine.GOOGLE, text) },
         action = {
             BrandBadge(
                 letter = "G",
                 badgeBackground = googleBadgeBackground,
                 badgeContentColor = googleBadgeContent,
                 label = stringResource(R.string.search_google),
-                onClick = { onSearch(WebEngine.GOOGLE) },
+                onClick = { actions.onSearch(WebEngine.GOOGLE, text) },
                 modifier = Modifier.testTag("swipe-action-google-$rowKey"),
             )
         },
@@ -730,7 +693,7 @@ private fun WebRow(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onPick)
+                    .clickable(onClick = { actions.onPick(text) })
                     .padding(vertical = 8.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2,
@@ -741,7 +704,7 @@ private fun WebRow(
                 badgeBackground = yandexBadgeBackground,
                 badgeContentColor = yandexBadgeContent,
                 label = stringResource(R.string.search_yandex),
-                onClick = { onSearch(WebEngine.YANDEX) },
+                onClick = { actions.onSearch(WebEngine.YANDEX, text) },
                 modifier = Modifier.testTag("swipe-action-yandex-$rowKey"),
                 caption = if (labels) stringResource(R.string.brand_yandex) else null,
             )
@@ -750,7 +713,7 @@ private fun WebRow(
                 badgeBackground = googleBadgeBackground,
                 badgeContentColor = googleBadgeContent,
                 label = stringResource(R.string.search_google),
-                onClick = { onSearch(WebEngine.GOOGLE) },
+                onClick = { actions.onSearch(WebEngine.GOOGLE, text) },
                 modifier = Modifier.testTag("swipe-action-google-$rowKey"),
                 caption = if (labels) stringResource(R.string.brand_google) else null,
             )

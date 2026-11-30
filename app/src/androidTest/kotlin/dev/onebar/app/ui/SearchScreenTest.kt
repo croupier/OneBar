@@ -467,8 +467,7 @@ class SearchScreenTest {
                         apps = apps,
                         rows = 2,
                         favoritePackages = setOf("com.1"),
-                        onOpen = {},
-                        onMenu = {},
+                        actions = AppUiActions(),
                     )
                 }
             }
@@ -495,8 +494,7 @@ class SearchScreenTest {
                         apps = apps,
                         rows = 2,
                         favoritePackages = emptySet(),
-                        onOpen = {},
-                        onMenu = {},
+                        actions = AppUiActions(),
                         modifier = Modifier.height(220.dp),
                     )
                 }
@@ -540,8 +538,7 @@ class SearchScreenTest {
                         apps = apps,
                         rows = 20,
                         favoritePackages = emptySet(),
-                        onOpen = {},
-                        onMenu = {},
+                        actions = AppUiActions(),
                         modifier = Modifier.height(220.dp),
                     )
                 }
@@ -555,7 +552,7 @@ class SearchScreenTest {
     }
 
     @Test
-    fun `однострочный_список_делает_туда_сюда_без_паузы_и_повторяет_цикл`() {
+    fun `однострочный_список_стоит_на_месте_без_автоцикла`() {
         val apps = (1..10).map { index -> app("com.$index", "App $index") }
         ui.setContent {
             OneBarTheme {
@@ -563,8 +560,7 @@ class SearchScreenTest {
                     AppAutoStrip(
                         apps = apps,
                         favoritePackages = emptySet(),
-                        onOpen = {},
-                        onMenu = {},
+                        actions = AppUiActions(),
                     )
                 }
             }
@@ -591,20 +587,10 @@ class SearchScreenTest {
         try {
             ui.mainClock.advanceTimeByFrame()
             val start = strip.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
-            ui.mainClock.advanceTimeBy(3_000)
-            ui.mainClock.advanceTimeBy(450)
-            val forward = strip.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
-            assertTrue("первое смещение не появилось: start=$start forward=$forward", forward > start)
-
-            ui.mainClock.advanceTimeBy(450)
-            val back = strip.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
-            assertTrue("обратное смещение должно идти сразу: forward=$forward back=$back", back < forward)
-            assertEquals(start, back, 2f)
-
-            ui.mainClock.advanceTimeBy(10_000)
-            ui.mainClock.advanceTimeBy(450)
-            val repeated = strip.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
-            assertTrue("повторный цикл не появился после паузы: back=$back repeated=$repeated", repeated > back)
+            ui.mainClock.advanceTimeBy(14_000)
+            ui.mainClock.advanceTimeByFrame()
+            val held = strip.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
+            assertEquals("скоростная ветка: автоцикл убран, полоса стоит", start, held, 2f)
         } finally {
             ui.mainClock.autoAdvance = true
         }

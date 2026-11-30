@@ -1,5 +1,6 @@
 package dev.onebar.app.ui
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.onebar.app.data.AnalyticsSink
@@ -38,6 +39,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@Immutable
 data class ContactRowUi(
     val entry: ContactEntry,
     /** Строка журнала: тип действия и время; подпись типа локализуем в UI. */
@@ -45,6 +47,7 @@ data class ContactRowUi(
     val logTime: String = "",
 )
 
+@Immutable
 data class SearchState(
     val query: String = "",
     val apps: List<LaunchableApp> = emptyList(),
@@ -105,6 +108,7 @@ class SearchViewModel(
     private var appsJob: Job? = null
     private var contactsJob: Job? = null
     private var suggestionsJob: Job? = null
+    private var queryJob: Job? = null
     @Volatile private var appsGeneration: Long = 0L
     private val contactsMutex = Mutex()
     @Volatile private var contactsGeneration: Long = 0L
@@ -193,9 +197,15 @@ class SearchViewModel(
         val trimmed = raw.trim()
         _state.update { it.copy(query = raw) }
         if (!startupDecided) return
-        loadApps(trimmed)
-        loadContacts()
-        loadSuggestions(trimmed)
+        // Скоростная ветка: символ сразу виден только в поле, а три репозитория на каждый
+        // keystroke дают полноценный кадр перерисовки всего экрана. 80 мс глаз не замечает.
+        queryJob?.cancel()
+        queryJob = viewModelScope.launch {
+            delay(QUERY_COALESCE_MS)
+            loadApps(trimmed)
+            loadContacts()
+            loadSuggestions(trimmed)
+        }
     }
 
     /** Обход PackageManager занимает сотни миллисекунд, поэтому вне главного потока. */
@@ -475,16 +485,17 @@ class SearchViewModel(
         updateContactsPermission(granted)
     }
 
-    /** Возврат перепроверяет доступ к контактам и сбрасывает кэш установок и удалений. */
+    /**
+     * Возврат перепроверяет доступ к контактам. Скоростная ветка: полный сброс кэша приложений
+     * убран — на MIUI обход лаунчера с loadLabel/loadDescription стоит секунды, а TTL в
+     * репозитории сам обновляет список. Установки/удаления за время отсутствия подхватятся им.
+     */
     fun onScreenResumed() {
         val contactsGranted = contacts.hasPermission()
         if (contactsGranted != _state.value.contactsGranted) updateContactsPermission(contactsGranted)
         viewModelScope.launch {
             val snapshot = recentPackages
-            withContext(io) {
-                apps.invalidate()
-                apps.byPackages(snapshot)
-            }
+            withContext(io) { apps.byPackages(snapshot) }
             if (!startupDecided) {
                 decideStartup()
                 return@launch
@@ -528,7 +539,7 @@ class SearchViewModel(
         val generation = ++contactsGeneration
         contactsJob = viewModelScope.launch(io) {
             try {
-                if (trimmed.isNotEmpty()) delay(DEBOUNCE_MS)
+                // Скоростная ветка: внутренний дебаунс убран — ввод уже схлопнут в QUERY_COALESCE_MS.
                 // ContentResolver.query блокирует поток и не реагирует на отмену. Mutex не даёт
                 // следующему запросу стартовать одновременно, а generation отсекает даже A→B→A.
                 contactsMutex.withLock {
@@ -746,7 +757,6 @@ class SearchViewModel(
         }
         suggestionsJob = viewModelScope.launch {
             _state.update { it.copy(suggestions = webRows(it.queries, emptyList(), it.query)) }
-            delay(DEBOUNCE_MS)
             val found = try {
                 suggestions.suggest(trimmed, Locale.getDefault().language).distinct()
             } catch (error: CancellationException) {
@@ -786,9 +796,14 @@ class SearchViewModel(
     }
 
     private companion object {
-        const val APP_SEARCH_CANDIDATES = 500
-        const val CONTACT_SEARCH_CANDIDATES = 200
-        const val MIN_SUGGEST_QUERY_LENGTH = 3
+        // Скоростная ветка: кандидаты урезаны — на Redmi полный перебор LIKE-масок и
+        // ранжирование по 500 приложениям/1000 контактов дают самые длинные кадры.
+        const val APP_SEARCH_CANDIDATES = 200
+        const val CONTACT_SEARCH_CANDIDATES = 100
+        const val MIN_SUGGEST_QUERY_LENGTH = 1
         const val DEBOUNCE_MS = 200L
+        // Скоростная ветка: единое окно на весь ввод. Раньше у контактов и подсказок был свой
+        // дебаунс по 200 мс поверх мгновенного поиска приложений — три волна на каждое нажатие.
+        const val QUERY_COALESCE_MS = 120L
     }
 }

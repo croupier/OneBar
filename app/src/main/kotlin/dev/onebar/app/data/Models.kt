@@ -1,5 +1,7 @@
 package dev.onebar.app.data
 
+import androidx.compose.runtime.Immutable
+
 data class LaunchableApp(
     val packageName: String,
     val label: String,
@@ -7,6 +9,7 @@ data class LaunchableApp(
     val description: String = "",
 )
 
+@Immutable
 data class ContactEntry(
     val contactId: Long,
     val lookupKey: String,
@@ -42,6 +45,7 @@ enum class CommunicationKind {
  * Запись журнала OneBar: мы фиксируем, что пользователь открыл набор номера или окно СМС
  * через приложение. Дошёл ли звонок до конца — без разрешений узнать нельзя.
  */
+@Immutable
 data class CommunicationEntry(
     val kind: CommunicationKind,
     val contactId: Long,

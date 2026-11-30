@@ -499,8 +499,9 @@ class DefaultContactRepository(context: Context) : ContactRepository {
 
         const val CONTACT_ALPHA_SORT = "${Contacts.DISPLAY_NAME} COLLATE NOCASE ASC"
 
-        // Запас для точного ранжирования после грубого LIKE-фильтра провайдера.
-        const val MAX_CANDIDATES = 1_000
+        // Скоростная ветка: запас кандидатов урезан втрое — на дешёвом CPU LIKE-проход
+        // по всей телефонной книге это самые дорогие миллисекунды перед каждым кадром ввода.
+        const val MAX_CANDIDATES = 300
 
         // Надёжный запас до классического лимита SQLite в 999 параметров, включая MIME.
         const val SQLITE_BATCH_SIZE = 500
