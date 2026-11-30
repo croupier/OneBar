@@ -927,7 +927,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `возврат на экран сбрасывает кэш приложений`() = runTest(main.dispatcher) {
+    fun `возврат на экран перечитывает приложения без сброса кэша (speed-lab)`() = runTest(main.dispatcher) {
         val apps = FakeApps(known = listOf(app("com.a", "A")))
         val vm = viewModel(apps = apps, history = FakeHistory(recentApps = listOf("com.a")))
         advanceUntilIdle()
@@ -935,7 +935,8 @@ class SearchViewModelTest {
         vm.onScreenResumed()
         advanceUntilIdle()
 
-        assertEquals(1, apps.invalidations)
+        // Скоростная ветка: полный invalidate на каждом возврате убран, список отдаётся кэшем.
+        assertEquals(0, apps.invalidations)
         assertEquals(listOf("com.a"), vm.state.value.apps.map { it.packageName })
     }
 

@@ -461,16 +461,17 @@ class SearchViewModel(
         updateContactsPermission(granted)
     }
 
-    /** Возврат перепроверяет доступ к контактам и сбрасывает кэш установок и удалений. */
+    /**
+     * Возврат перепроверяет доступ к контактам. Скоростная ветка: полный сброс кэша приложений
+     * убран — на MIUI обход лаунчера с loadLabel/loadDescription стоит секунды, а TTL в
+     * репозитории сам обновляет список. Установки/удаления за время отсутствия подхватятся им.
+     */
     fun onScreenResumed() {
         val contactsGranted = contacts.hasPermission()
         if (contactsGranted != _state.value.contactsGranted) updateContactsPermission(contactsGranted)
         viewModelScope.launch {
             val snapshot = recentPackages
-            withContext(io) {
-                apps.invalidate()
-                apps.byPackages(snapshot)
-            }
+            withContext(io) { apps.byPackages(snapshot) }
             if (!startupDecided) {
                 decideStartup()
                 return@launch
@@ -772,8 +773,10 @@ class SearchViewModel(
     }
 
     private companion object {
-        const val APP_SEARCH_CANDIDATES = 500
-        const val CONTACT_SEARCH_CANDIDATES = 200
+        // Скоростная ветка: кандидаты урезаны — на Redmi полный перебор LIKE-масок и
+        // ранжирование по 500 приложениям/1000 контактов дают самые длинные кадры.
+        const val APP_SEARCH_CANDIDATES = 200
+        const val CONTACT_SEARCH_CANDIDATES = 100
         const val MIN_SUGGEST_QUERY_LENGTH = 3
         const val DEBOUNCE_MS = 200L
     }
