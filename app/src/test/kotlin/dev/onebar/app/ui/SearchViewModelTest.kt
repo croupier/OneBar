@@ -231,8 +231,8 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `короткий_запрос_и_opt_out_не_отправляются_в_веб_подсказки`() = runTest(main.dispatcher) {
-        val suggestions = FakeSuggestions(replies = mapOf("map" to listOf("maps")))
+    fun `пустой запрос и opt_out не отправляются в веб-подсказки`() = runTest(main.dispatcher) {
+        val suggestions = FakeSuggestions(replies = mapOf("m" to listOf("map")))
         val options = MutableStateFlow(SearchOptions(webSuggestions = false))
         val vm = viewModel(suggestions = suggestions, searchOptions = options)
         vm.onQueryChange("map")
@@ -240,13 +240,13 @@ class SearchViewModelTest {
         assertTrue(suggestions.asked.isEmpty())
 
         options.value = SearchOptions(webSuggestions = true)
-        vm.onQueryChange("ma")
+        vm.onQueryChange(" ")
         advanceUntilIdle()
         assertTrue(suggestions.asked.isEmpty())
 
-        vm.onQueryChange("map")
+        vm.onQueryChange("m")
         advanceUntilIdle()
-        assertEquals(listOf("map"), suggestions.asked)
+        assertEquals(listOf("m"), suggestions.asked)
     }
 
     @Test

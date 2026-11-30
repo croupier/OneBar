@@ -783,7 +783,7 @@ class SearchViewModel(
         // ранжирование по 500 приложениям/1000 контактов дают самые длинные кадры.
         const val APP_SEARCH_CANDIDATES = 200
         const val CONTACT_SEARCH_CANDIDATES = 100
-        const val MIN_SUGGEST_QUERY_LENGTH = 3
+        const val MIN_SUGGEST_QUERY_LENGTH = 1
         const val DEBOUNCE_MS = 200L
         // Скоростная ветка: единое окно на весь ввод. Раньше у контактов и подсказок был свой
         // дебаунс по 200 мс поверх мгновенного поиска приложений — три волна на каждое нажатие.
