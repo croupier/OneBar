@@ -44,6 +44,10 @@ android {
   }
   buildTypes {
     release {
+      // Скоростная ветка: обособленный id и метка версии, чтобы lab APK ставился рядом
+      // с обычным OneBar и сравнивался с ним на одном телефоне.
+      applicationIdSuffix = ".speedlab"
+      versionNameSuffix = "-lab"
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
