@@ -6,9 +6,6 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -83,10 +81,13 @@ import dev.onebar.app.data.DefaultUpdateChecker
 import dev.onebar.app.data.KeyboardStartup
 import dev.onebar.app.data.LaunchableApp
 import dev.onebar.app.data.MessengerRepository
+import dev.onebar.app.data.MessengerTile
 import dev.onebar.app.data.ReleaseInfo
 import dev.onebar.app.data.SearchPreferencesStore
 import dev.onebar.app.data.UpdateChecker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val BACK_CONFIRM_WINDOW_MS = 2_000L
 
@@ -226,8 +227,51 @@ fun SearchScreen(
         SearchActions.openApp(context, app.packageName)
     }
 
+    // Скоростная ветка: колбэки строк живут в стабильных держателях (UiActions.kt), иначе
+    // каждая запись в state пересобирает все видимые ряды вместо изменившихся.
+    val appActions = remember { AppUiActions() }
+    appActions.onOpen = openApp
+    appActions.onMenu = viewModel::onAppMenuOpen
+    val contactsActions = remember { ContactsUiActions(swipeRows) }
+    contactsActions.smsIcon = smsIcon
+    contactsActions.callIcon = callIcon
+    contactsActions.onRequestPermission = { contactsPermission.launch(Manifest.permission.READ_CONTACTS) }
+    contactsActions.onSms = { entry ->
+        viewModel.onCommunication(CommunicationKind.SMS, entry)
+        SearchActions.smsEntry(context, entry)
+    }
+    contactsActions.onCall = { entry ->
+        viewModel.onCommunication(CommunicationKind.CALL, entry)
+        onCallEntry(entry)
+    }
+    contactsActions.onOpen = { entry -> SearchActions.openContact(context, entry) }
+    contactsActions.onMenu = viewModel::onMenuOpen
+    val webActions = remember { WebUiActions(swipeRows) }
+    webActions.onPick = { text ->
+        fieldValue = TextFieldValue(text, selection = TextRange(text.length))
+        viewModel.onQueryChange(text)
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
+    webActions.onSearch = { engine, text ->
+        viewModel.onQuerySubmitted(text)
+        onWebSearch(engine, text)
+    }
+    val favAppSet = remember(state.favApps) { state.favApps.toSet() }
+    val favContactSet = remember(state.favContactKeys) { state.favContactKeys.toSet() }
+
     val favoritesBlank =
         state.favoritesMode && state.favApps.isEmpty() && state.favContactKeys.isEmpty()
+
+    // Скоростная ветка: первый кадр — только шапка с полем. Композиция скелетонов, сетки
+    // и рядов контактов стоила Redmi худшим кадрам старта 150 мс [layout+draw]; после двух
+    // withFrameNanos секции включаются обычным реконпозитированием, а тяжёлые кадры делятся на порции.
+    var sectionsVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        withFrameNanos { }
+        sectionsVisible = true
+    }
 
     Column(
         modifier = Modifier
@@ -269,6 +313,7 @@ fun SearchScreen(
         )
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
+          if (sectionsVisible) {
             val loadingApps = state.appsLoading && state.query.isBlank() &&
                 (state.startupLoading || !state.favoritesMode)
             val loadingContacts = state.contactsLoading && state.query.isBlank() &&
@@ -299,16 +344,14 @@ fun SearchScreen(
                 rows.appRows == 1 -> (localHeight - minOf(singleAppsHeight, localHeight)).coerceAtLeast(0.dp)
                 else -> localHeight / 2
             }
-            val animatedWebHeight by animateDpAsState(webHeight, tween(220), label = "webHeight")
-            val animatedLocalHeight by animateDpAsState(localHeight, tween(220), label = "localHeight")
-            val animatedAppsHeight by animateDpAsState(targetAppsHeight, tween(220), label = "appsHeight")
-            val animatedContactsHeight by animateDpAsState(targetContactsHeight, tween(220), label = "contactsHeight")
+            // Скоростная ветка: высоты применяются сразу. Каждый animateDp здесь — это
+            // 220 мс перераскладки всей панели, на Redmi заметная пальцем.
             Column(modifier = Modifier.fillMaxSize()) {
                 if (hasApps) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(animatedAppsHeight)
+                            .height(targetAppsHeight)
                             .testTag("apps-section"),
                     ) {
                         SectionDivider(stringResource(R.string.apps_title))
@@ -323,44 +366,35 @@ fun SearchScreen(
                                 },
                             )
                         } else {
-                            Crossfade(
-                                targetState = rows.appRows > 1,
-                                animationSpec = tween(180),
-                                label = "appsLayout",
-                                modifier = Modifier.weight(1f),
-                            ) { multipleRows ->
-                                if (multipleRows) {
-                                    AppsGridSection(
-                                        apps = state.apps,
-                                        rows = rows.appRows,
-                                        favoritePackages = state.favApps.toSet(),
-                                        onOpen = openApp,
-                                        onMenu = viewModel::onAppMenuOpen,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                } else {
-                                    AppAutoStrip(
-                                        apps = state.apps,
-                                        favoritePackages = if (state.favoritesMode) emptySet()
-                                        else state.favApps.toSet(),
-                                        onOpen = openApp,
-                                        onMenu = viewModel::onAppMenuOpen,
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                    )
-                                }
+                            // Crossfade тоже убран: он удваивает композицию плиток на время кроссфейда.
+                            if (rows.appRows > 1) {
+                                AppsGridSection(
+                                    apps = state.apps,
+                                    rows = rows.appRows,
+                                    favoritePackages = favAppSet,
+                                    actions = appActions,
+                                    modifier = Modifier.weight(1f).fillMaxSize(),
+                                )
+                            } else {
+                                AppAutoStrip(
+                                    apps = state.apps,
+                                    favoritePackages = if (state.favoritesMode) emptySet() else favAppSet,
+                                    actions = appActions,
+                                    modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp),
+                                )
                             }
                         }
                     }
                 }
 
                 if (favoritesBlank) {
-                    FavoritesEmptyHint(modifier = Modifier.height(animatedLocalHeight))
+                    FavoritesEmptyHint(modifier = Modifier.height(localHeight))
                 } else {
                     if (hasContacts) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(animatedContactsHeight)
+                                .height(targetContactsHeight)
                                 .testTag("contacts-section"),
                         ) {
                             SectionDivider(stringResource(R.string.contacts_title))
@@ -368,24 +402,12 @@ fun SearchScreen(
                                 ContactsSkeleton(modifier = Modifier.fillMaxSize())
                             } else {
                                 ContactsSection(
-                                    state = state,
+                                    contacts = state.contacts,
+                                    granted = state.contactsGranted,
+                                    favoritesMode = state.favoritesMode,
+                                    favoriteKeys = favContactSet,
+                                    actions = contactsActions,
                                     modifier = Modifier.fillMaxSize(),
-                                    swipeRows = swipeRows,
-                                    smsIcon = smsIcon,
-                                    callIcon = callIcon,
-                                    onRequestPermission = { contactsPermission.launch(Manifest.permission.READ_CONTACTS) },
-                                    onSms = { entry ->
-                                        viewModel.onCommunication(CommunicationKind.SMS, entry)
-                                        SearchActions.smsEntry(context, entry)
-                                    },
-                                    onCall = { entry ->
-                                        viewModel.onCommunication(CommunicationKind.CALL, entry)
-                                        onCallEntry(entry)
-                                    },
-                                    onOpen = { entry ->
-                                        SearchActions.openContact(context, entry)
-                                    },
-                                    onMenu = viewModel::onMenuOpen,
                                 )
                             }
                         }
@@ -398,7 +420,7 @@ fun SearchScreen(
                             NothingFoundRow(inFavorites = state.favoritesMode)
                         } else {
                             Box(
-                                modifier = Modifier.height(animatedLocalHeight),
+                                modifier = Modifier.height(localHeight),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 NothingFoundRow(inFavorites = state.favoritesMode)
@@ -408,26 +430,17 @@ fun SearchScreen(
                 }
 
                 if (hasSuggestions) {
-                    Column(modifier = Modifier.height(animatedWebHeight).testTag("web-section")) {
+                    Column(modifier = Modifier.height(webHeight).testTag("web-section")) {
                         SectionDivider(stringResource(R.string.web_search_title))
                         WebSuggestionsSection(
-                            state = state,
+                            suggestions = state.suggestions,
                             rows = rows.webRows,
-                            swipeRows = swipeRows,
-                            onPick = { text ->
-                                fieldValue = TextFieldValue(text, selection = TextRange(text.length))
-                                viewModel.onQueryChange(text)
-                                focusRequester.requestFocus()
-                                keyboard?.show()
-                            },
-                            onSearch = { engine, text ->
-                                viewModel.onQuerySubmitted(text)
-                                onWebSearch(engine, text)
-                            },
+                            actions = webActions,
                         )
                     }
                 }
             }
+          }
         }
         SnackbarHost(
             hostState = snackbarHostState,
@@ -439,8 +452,12 @@ fun SearchScreen(
 
     val menuTarget = menuEntry
     if (menuTarget != null) {
-        // Плитки пересчитываем только при смене контакта: это обращения к PackageManager.
-        val tiles = remember(menuTarget) { messengerRepository.tilesFor(menuTarget) }
+        // Плитки пересчитываем только при смене контакта: это обращения к PackageManager,
+        // и они уходят с главного потока, чтобы меню не вспыхивало пустым кадром.
+        var tiles by remember(menuTarget) { mutableStateOf(emptyList<MessengerTile>()) }
+        LaunchedEffect(menuTarget) {
+            tiles = withContext(Dispatchers.IO) { messengerRepository.tilesFor(menuTarget) }
+        }
         ContactMenu(
             entry = menuTarget,
             inJournal = viewModel.inJournal(menuTarget.contactId),

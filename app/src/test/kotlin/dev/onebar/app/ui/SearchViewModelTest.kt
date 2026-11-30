@@ -231,8 +231,8 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `короткий_запрос_и_opt_out_не_отправляются_в_веб_подсказки`() = runTest(main.dispatcher) {
-        val suggestions = FakeSuggestions(replies = mapOf("map" to listOf("maps")))
+    fun `пустой запрос и opt_out не отправляются в веб-подсказки`() = runTest(main.dispatcher) {
+        val suggestions = FakeSuggestions(replies = mapOf("m" to listOf("map")))
         val options = MutableStateFlow(SearchOptions(webSuggestions = false))
         val vm = viewModel(suggestions = suggestions, searchOptions = options)
         vm.onQueryChange("map")
@@ -240,13 +240,13 @@ class SearchViewModelTest {
         assertTrue(suggestions.asked.isEmpty())
 
         options.value = SearchOptions(webSuggestions = true)
-        vm.onQueryChange("ma")
+        vm.onQueryChange(" ")
         advanceUntilIdle()
         assertTrue(suggestions.asked.isEmpty())
 
-        vm.onQueryChange("map")
+        vm.onQueryChange("m")
         advanceUntilIdle()
-        assertEquals(listOf("map"), suggestions.asked)
+        assertEquals(listOf("m"), suggestions.asked)
     }
 
     @Test
@@ -608,9 +608,10 @@ class SearchViewModelTest {
                 replies = mapOf("коф" to listOf("кофе", "кофе молотый", "кофе"))
             )
         )
+        advanceUntilIdle()
         vm.onQueryChange("коф")
 
-        advanceTimeBy(199)
+        advanceTimeBy(119)
         runCurrent()
         assertTrue(vm.state.value.suggestions.isEmpty())
 
@@ -627,7 +628,7 @@ class SearchViewModelTest {
         contacts.searched.clear()
 
         vm.onQueryChange("ann")
-        advanceTimeBy(199)
+        advanceTimeBy(119)
         runCurrent()
         assertTrue(contacts.searched.isEmpty())
 
@@ -660,6 +661,7 @@ class SearchViewModelTest {
             replies = mapOf("коф" to listOf("кофе"), "кофев" to listOf("кофе в зёрнах"))
         )
         val vm = viewModel(suggestions = suggestions)
+        advanceUntilIdle()
 
         vm.onQueryChange("коф")
         advanceTimeBy(100)
@@ -927,7 +929,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `возврат на экран сбрасывает кэш приложений`() = runTest(main.dispatcher) {
+    fun `возврат на экран перечитывает приложения без сброса кэша (speed-lab)`() = runTest(main.dispatcher) {
         val apps = FakeApps(known = listOf(app("com.a", "A")))
         val vm = viewModel(apps = apps, history = FakeHistory(recentApps = listOf("com.a")))
         advanceUntilIdle()
@@ -935,7 +937,8 @@ class SearchViewModelTest {
         vm.onScreenResumed()
         advanceUntilIdle()
 
-        assertEquals(1, apps.invalidations)
+        // Скоростная ветка: полный invalidate на каждом возврате убран, список отдаётся кэшем.
+        assertEquals(0, apps.invalidations)
         assertEquals(listOf("com.a"), vm.state.value.apps.map { it.packageName })
     }
 

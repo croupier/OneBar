@@ -1,6 +1,7 @@
 package dev.onebar.app.data
 
 import android.content.Context
+import android.os.SystemClock
 
 /**
  * Мессенджеры, которые OneBar предлагает для контакта.
@@ -54,11 +55,25 @@ data class MessengerTile(val messenger: Messenger, val label: String, val rowId:
 
 class MessengerRepository(private val context: Context) {
 
+    private val lock = Any()
+    private var snapshot: Map<Messenger, Pair<Boolean, String>> = emptyMap()
+    private var snapshotAt: Long = 0L
+
     /** Все установленные; те, где контакт точно зарегистрирован, — первыми в ряду. */
-    fun tilesFor(entry: ContactEntry): List<MessengerTile> = Messenger.entries
-        .filter { installed(it) }
-        .map { MessengerTile(it, label(it), entry.messengers[it.packageName]) }
+    fun tilesFor(entry: ContactEntry): List<MessengerTile> = snapshot().entries
+        .filter { it.value.first }
+        .map { (messenger, label) -> MessengerTile(messenger, label.second, entry.messengers[messenger.packageName]) }
         .sortedByDescending { it.rowId != null }
+
+    /** Обход PackageManager дорог на дешёвых CPU: результат живёт минуту, а не до перезапуска. */
+    private fun snapshot(): Map<Messenger, Pair<Boolean, String>> = synchronized(lock) {
+        val now = SystemClock.elapsedRealtime()
+        if (snapshot.isEmpty() || now - snapshotAt > SNAPSHOT_TTL_MS) {
+            snapshot = Messenger.entries.associateWith { installed(it) to label(it) }
+            snapshotAt = now
+        }
+        snapshot
+    }
 
     fun label(messenger: Messenger): String = runCatching {
         val info = context.packageManager.getApplicationInfo(messenger.packageName, 0)
@@ -68,4 +83,8 @@ class MessengerRepository(private val context: Context) {
     private fun installed(messenger: Messenger): Boolean = runCatching {
         context.packageManager.getLaunchIntentForPackage(messenger.packageName) != null
     }.getOrDefault(false)
+
+    private companion object {
+        const val SNAPSHOT_TTL_MS = 60_000L
+    }
 }

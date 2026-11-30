@@ -120,9 +120,9 @@ class ContactRankingTest {
     }
 
     @Test
-    fun `непустой поиск берёт до тысячи кандидатов`() {
-        assertEquals(1_000, DefaultContactRepository.candidateLimit(20))
-        assertEquals(1_000, DefaultContactRepository.candidateLimit(1))
+    fun `непустой поиск берёт до трёхсот кандидатов (speed-lab)`() {
+        assertEquals(300, DefaultContactRepository.candidateLimit(20))
+        assertEquals(300, DefaultContactRepository.candidateLimit(1))
         assertEquals(0, DefaultContactRepository.candidateLimit(0))
         assertEquals(1_500, DefaultContactRepository.candidateLimit(1_500))
     }
