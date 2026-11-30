@@ -83,10 +83,13 @@ import dev.onebar.app.data.DefaultUpdateChecker
 import dev.onebar.app.data.KeyboardStartup
 import dev.onebar.app.data.LaunchableApp
 import dev.onebar.app.data.MessengerRepository
+import dev.onebar.app.data.MessengerTile
 import dev.onebar.app.data.ReleaseInfo
 import dev.onebar.app.data.SearchPreferencesStore
 import dev.onebar.app.data.UpdateChecker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val BACK_CONFIRM_WINDOW_MS = 2_000L
 
@@ -439,8 +442,12 @@ fun SearchScreen(
 
     val menuTarget = menuEntry
     if (menuTarget != null) {
-        // Плитки пересчитываем только при смене контакта: это обращения к PackageManager.
-        val tiles = remember(menuTarget) { messengerRepository.tilesFor(menuTarget) }
+        // Плитки пересчитываем только при смене контакта: это обращения к PackageManager,
+        // и они уходят с главного потока, чтобы меню не вспыхивало пустым кадром.
+        var tiles by remember(menuTarget) { mutableStateOf(emptyList<MessengerTile>()) }
+        LaunchedEffect(menuTarget) {
+            tiles = withContext(Dispatchers.IO) { messengerRepository.tilesFor(menuTarget) }
+        }
         ContactMenu(
             entry = menuTarget,
             inJournal = viewModel.inJournal(menuTarget.contactId),

@@ -29,9 +29,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -183,13 +187,18 @@ fun AppIcon(
     val packageManager = LocalContext.current.packageManager
     val option = LocalIconShape.current
     val shape = remember(option) { appIconShape(option) }
-    val bitmap = remember(packageName, option) {
-        runCatching { iconBitmap(packageManager.getApplicationIcon(packageName), option) }.getOrNull()
+    // В композиции читаем только кэш: PM-вызов и растеризка уходят на IO-поток.
+    var bitmap by remember(packageName, option) { mutableStateOf(IconCache.peekApp(packageName, option)) }
+    if (bitmap == null) {
+        LaunchedEffect(packageName, option) {
+            bitmap = withContext(Dispatchers.IO) { IconCache.appIcon(packageManager, packageName, option) }
+        }
     }
     val accessibilityModifier = contentDescription?.let { label ->
         Modifier.semantics { this.contentDescription = label }
     } ?: Modifier
-    if (bitmap == null) {
+    val shown = bitmap
+    if (shown == null) {
         Box(
             modifier = modifier
                 .size(size)
@@ -198,7 +207,7 @@ fun AppIcon(
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
     } else {
-        Image(bitmap = bitmap, contentDescription = contentDescription, modifier = modifier.size(size).clip(shape))
+        Image(bitmap = shown, contentDescription = contentDescription, modifier = modifier.size(size).clip(shape))
     }
 }
 
@@ -368,7 +377,16 @@ fun ActionIcon(
 @Composable
 fun rememberHandlerIcon(action: String, uri: String): HandlerIcon? {
     val context = LocalContext.current.applicationContext
-    return remember(action, uri) { handlerIcon(context, action, uri) }
+    val key = "$action|$uri"
+    var icon by remember(key) { mutableStateOf(IconCache.peekHandler(key)) }
+    if (!IconCache.hasHandler(key)) {
+        LaunchedEffect(key) {
+            icon = withContext(Dispatchers.IO) {
+                IconCache.handlerIcon(key) { handlerIcon(context, action, uri) }
+            }
+        }
+    }
+    return icon
 }
 
 private fun handlerIcon(context: Context, action: String, uri: String): HandlerIcon? {
