@@ -1,0 +1,1 @@
+Faster typing: single 120 ms input window, web suggestions from the first character, cached async icons and a staged start with fewer animations.
