@@ -1,5 +1,6 @@
 package dev.onebar.app.ui
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.onebar.app.data.AppRepository
@@ -37,6 +38,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@Immutable
 data class ContactRowUi(
     val entry: ContactEntry,
     /** Строка журнала: тип действия и время; подпись типа локализуем в UI. */
@@ -44,6 +46,7 @@ data class ContactRowUi(
     val logTime: String = "",
 )
 
+@Immutable
 data class SearchState(
     val query: String = "",
     val apps: List<LaunchableApp> = emptyList(),

@@ -6,9 +6,6 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -229,6 +226,39 @@ fun SearchScreen(
         SearchActions.openApp(context, app.packageName)
     }
 
+    // Скоростная ветка: колбэки строк живут в стабильных держателях (UiActions.kt), иначе
+    // каждая запись в state пересобирает все видимые ряды вместо изменившихся.
+    val appActions = remember { AppUiActions() }
+    appActions.onOpen = openApp
+    appActions.onMenu = viewModel::onAppMenuOpen
+    val contactsActions = remember { ContactsUiActions(swipeRows) }
+    contactsActions.smsIcon = smsIcon
+    contactsActions.callIcon = callIcon
+    contactsActions.onRequestPermission = { contactsPermission.launch(Manifest.permission.READ_CONTACTS) }
+    contactsActions.onSms = { entry ->
+        viewModel.onCommunication(CommunicationKind.SMS, entry)
+        SearchActions.smsEntry(context, entry)
+    }
+    contactsActions.onCall = { entry ->
+        viewModel.onCommunication(CommunicationKind.CALL, entry)
+        onCallEntry(entry)
+    }
+    contactsActions.onOpen = { entry -> SearchActions.openContact(context, entry) }
+    contactsActions.onMenu = viewModel::onMenuOpen
+    val webActions = remember { WebUiActions(swipeRows) }
+    webActions.onPick = { text ->
+        fieldValue = TextFieldValue(text, selection = TextRange(text.length))
+        viewModel.onQueryChange(text)
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
+    webActions.onSearch = { engine, text ->
+        viewModel.onQuerySubmitted(text)
+        onWebSearch(engine, text)
+    }
+    val favAppSet = remember(state.favApps) { state.favApps.toSet() }
+    val favContactSet = remember(state.favContactKeys) { state.favContactKeys.toSet() }
+
     val favoritesBlank =
         state.favoritesMode && state.favApps.isEmpty() && state.favContactKeys.isEmpty()
 
@@ -302,16 +332,14 @@ fun SearchScreen(
                 rows.appRows == 1 -> (localHeight - minOf(singleAppsHeight, localHeight)).coerceAtLeast(0.dp)
                 else -> localHeight / 2
             }
-            val animatedWebHeight by animateDpAsState(webHeight, tween(220), label = "webHeight")
-            val animatedLocalHeight by animateDpAsState(localHeight, tween(220), label = "localHeight")
-            val animatedAppsHeight by animateDpAsState(targetAppsHeight, tween(220), label = "appsHeight")
-            val animatedContactsHeight by animateDpAsState(targetContactsHeight, tween(220), label = "contactsHeight")
+            // Скоростная ветка: высоты применяются сразу. Каждый animateDp здесь — это
+            // 220 мс перераскладки всей панели, на Redmi заметная пальцем.
             Column(modifier = Modifier.fillMaxSize()) {
                 if (hasApps) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(animatedAppsHeight)
+                            .height(targetAppsHeight)
                             .testTag("apps-section"),
                     ) {
                         SectionDivider(stringResource(R.string.apps_title))
@@ -326,44 +354,35 @@ fun SearchScreen(
                                 },
                             )
                         } else {
-                            Crossfade(
-                                targetState = rows.appRows > 1,
-                                animationSpec = tween(180),
-                                label = "appsLayout",
-                                modifier = Modifier.weight(1f),
-                            ) { multipleRows ->
-                                if (multipleRows) {
-                                    AppsGridSection(
-                                        apps = state.apps,
-                                        rows = rows.appRows,
-                                        favoritePackages = state.favApps.toSet(),
-                                        onOpen = openApp,
-                                        onMenu = viewModel::onAppMenuOpen,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                } else {
-                                    AppAutoStrip(
-                                        apps = state.apps,
-                                        favoritePackages = if (state.favoritesMode) emptySet()
-                                        else state.favApps.toSet(),
-                                        onOpen = openApp,
-                                        onMenu = viewModel::onAppMenuOpen,
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                    )
-                                }
+                            // Crossfade тоже убран: он удваивает композицию плиток на время кроссфейда.
+                            if (rows.appRows > 1) {
+                                AppsGridSection(
+                                    apps = state.apps,
+                                    rows = rows.appRows,
+                                    favoritePackages = favAppSet,
+                                    actions = appActions,
+                                    modifier = Modifier.weight(1f).fillMaxSize(),
+                                )
+                            } else {
+                                AppAutoStrip(
+                                    apps = state.apps,
+                                    favoritePackages = if (state.favoritesMode) emptySet() else favAppSet,
+                                    actions = appActions,
+                                    modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp),
+                                )
                             }
                         }
                     }
                 }
 
                 if (favoritesBlank) {
-                    FavoritesEmptyHint(modifier = Modifier.height(animatedLocalHeight))
+                    FavoritesEmptyHint(modifier = Modifier.height(localHeight))
                 } else {
                     if (hasContacts) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(animatedContactsHeight)
+                                .height(targetContactsHeight)
                                 .testTag("contacts-section"),
                         ) {
                             SectionDivider(stringResource(R.string.contacts_title))
@@ -371,24 +390,12 @@ fun SearchScreen(
                                 ContactsSkeleton(modifier = Modifier.fillMaxSize())
                             } else {
                                 ContactsSection(
-                                    state = state,
+                                    contacts = state.contacts,
+                                    granted = state.contactsGranted,
+                                    favoritesMode = state.favoritesMode,
+                                    favoriteKeys = favContactSet,
+                                    actions = contactsActions,
                                     modifier = Modifier.fillMaxSize(),
-                                    swipeRows = swipeRows,
-                                    smsIcon = smsIcon,
-                                    callIcon = callIcon,
-                                    onRequestPermission = { contactsPermission.launch(Manifest.permission.READ_CONTACTS) },
-                                    onSms = { entry ->
-                                        viewModel.onCommunication(CommunicationKind.SMS, entry)
-                                        SearchActions.smsEntry(context, entry)
-                                    },
-                                    onCall = { entry ->
-                                        viewModel.onCommunication(CommunicationKind.CALL, entry)
-                                        onCallEntry(entry)
-                                    },
-                                    onOpen = { entry ->
-                                        SearchActions.openContact(context, entry)
-                                    },
-                                    onMenu = viewModel::onMenuOpen,
                                 )
                             }
                         }
@@ -401,7 +408,7 @@ fun SearchScreen(
                             NothingFoundRow(inFavorites = state.favoritesMode)
                         } else {
                             Box(
-                                modifier = Modifier.height(animatedLocalHeight),
+                                modifier = Modifier.height(localHeight),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 NothingFoundRow(inFavorites = state.favoritesMode)
@@ -411,22 +418,12 @@ fun SearchScreen(
                 }
 
                 if (hasSuggestions) {
-                    Column(modifier = Modifier.height(animatedWebHeight).testTag("web-section")) {
+                    Column(modifier = Modifier.height(webHeight).testTag("web-section")) {
                         SectionDivider(stringResource(R.string.web_search_title))
                         WebSuggestionsSection(
-                            state = state,
+                            suggestions = state.suggestions,
                             rows = rows.webRows,
-                            swipeRows = swipeRows,
-                            onPick = { text ->
-                                fieldValue = TextFieldValue(text, selection = TextRange(text.length))
-                                viewModel.onQueryChange(text)
-                                focusRequester.requestFocus()
-                                keyboard?.show()
-                            },
-                            onSearch = { engine, text ->
-                                viewModel.onQuerySubmitted(text)
-                                onWebSearch(engine, text)
-                            },
+                            actions = webActions,
                         )
                     }
                 }

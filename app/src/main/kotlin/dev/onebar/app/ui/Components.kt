@@ -226,12 +226,14 @@ fun ContactAvatar(contactId: Long, name: String, photoUri: String? = null, modif
     val context = LocalContext.current
     val density = LocalDensity.current
     val photoSize = with(density) { CONTACT_AVATAR_SIZE.roundToPx() }
-    val photo = produceState<ImageBitmap?>(initialValue = null, photoUri, context, photoSize) {
+    val photo = produceState<ImageBitmap?>(initialValue = null, photoUri, contactId, photoSize) {
         value = photoUri?.takeIf { it.isNotBlank() }?.let {
-            withContext(Dispatchers.IO) {
-                runCatching { decodeContactPhoto(context, contactId, photoSize) }
-                    .getOrNull()?.asImageBitmap()
-            }
+            IconCache.peekPhoto(contactId, photoSize)
+                ?: withContext(Dispatchers.IO) {
+                    runCatching { decodeContactPhoto(context, contactId, photoSize) }
+                        .getOrNull()?.asImageBitmap()
+                        ?.also { bmp -> IconCache.putPhoto(contactId, photoSize, bmp) }
+                }
         }
     }.value
     val scheme = MaterialTheme.colorScheme
@@ -504,14 +506,15 @@ val AppRowEndInset = ContactActionEnd - AppIconInset
 fun AppItem(
     app: LaunchableApp,
     favorite: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    actions: AppUiActions,
+    slotTag: String,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .size(width = AppItemWidth, height = AppItemHeight)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .testTag(slotTag)
+            .combinedClickable(onClick = { actions.onOpen(app) }, onLongClick = { actions.onMenu(app) }),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top),
     ) {

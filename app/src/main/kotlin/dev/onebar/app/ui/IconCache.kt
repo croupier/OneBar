@@ -12,11 +12,11 @@ import java.util.Collections
  * При первом появлении списка иконка показывается заглушкой и заменяется, как только дойдёт.
  */
 internal object IconCache {
-    private const val BITMAP_BYTES = 96 * 96 * 4
     private const val MAX_BYTES = 8 * 1024 * 1024
 
-    private val appIcons = object : LruCache<String, ImageBitmap>(MAX_BYTES) {
-        override fun sizeOf(key: String, value: ImageBitmap) = BITMAP_BYTES
+    /** Один кэш растров: иконки 96×96 и фотографии контактов считаются по фактическим байтам. */
+    private val images = object : LruCache<String, ImageBitmap>(MAX_BYTES) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
 
     /** Отрицательный результат тоже кэш: иначе отсутствующий обработчик дёргал бы PM повторно. */
@@ -24,17 +24,25 @@ internal object IconCache {
 
     private class HandlerIconEntry(val icon: HandlerIcon?)
 
-    private fun appKey(pkg: String, shape: IconShape) = "$pkg@${shape.ordinal}"
+    private fun appKey(pkg: String, shape: IconShape) = "app:$pkg@${shape.ordinal}"
 
-    fun peekApp(pkg: String, shape: IconShape): ImageBitmap? = appIcons.get(appKey(pkg, shape))
+    fun peekApp(pkg: String, shape: IconShape): ImageBitmap? = images.get(appKey(pkg, shape))
 
     /** Вызывать только вне главного потока: внутри getApplicationIcon и растеризация. */
     fun appIcon(pm: PackageManager, pkg: String, shape: IconShape): ImageBitmap? {
         val key = appKey(pkg, shape)
-        appIcons.get(key)?.let { return it }
+        images.get(key)?.let { return it }
         val bitmap = runCatching { iconBitmap(pm.getApplicationIcon(pkg), shape) }.getOrNull() ?: return null
-        appIcons.put(key, bitmap)
+        images.put(key, bitmap)
         return bitmap
+    }
+
+    private fun photoKey(id: Long, px: Int) = "photo:$id@$px"
+
+    fun peekPhoto(id: Long, px: Int): ImageBitmap? = images.get(photoKey(id, px))
+
+    fun putPhoto(id: Long, px: Int, bitmap: ImageBitmap) {
+        images.put(photoKey(id, px), bitmap)
     }
 
     fun peekHandler(key: String): HandlerIcon? = handlerIcons[key]?.icon
