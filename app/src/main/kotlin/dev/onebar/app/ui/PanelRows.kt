@@ -26,20 +26,21 @@ internal fun panelRows(
     available: Dp,
     hasApps: Boolean,
     hasSuggestions: Boolean,
+    dividerHeight: Dp = SectionDividerHeight,
 ): PanelRows {
     val webRows = when {
         !hasSuggestions -> 0
         available < 600.dp -> WEB_ROWS_WITH_KEYBOARD
         else -> WEB_ROWS_WITHOUT_KEYBOARD
     }
-    val webHeight = if (webRows > 0) ROW_HEIGHT * webRows + SectionDividerHeight else 0.dp
+    val webHeight = if (webRows > 0) ROW_HEIGHT * webRows + dividerHeight else 0.dp
     val half = (available - webHeight) / 2
     val appHalfHeight = half - APP_ROWS_HEIGHT_SLACK
     var appRows = 0
     if (hasApps) {
         appRows = 1
         while (appRows < MAX_APP_ROWS &&
-            SectionDividerHeight + appsBlockHeight(appRows + 1) <= appHalfHeight
+            dividerHeight + appsBlockHeight(appRows + 1) <= appHalfHeight
         ) {
             appRows++
         }
