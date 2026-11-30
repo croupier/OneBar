@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,6 +51,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -60,8 +60,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -262,6 +264,14 @@ fun SearchScreen(
 
     val favoritesBlank =
         state.favoritesMode && state.favApps.isEmpty() && state.favContactKeys.isEmpty()
+    val appsTitle = stringResource(R.string.apps_title)
+    val contactsTitle = stringResource(R.string.contacts_title)
+    val webSearchTitle = stringResource(R.string.web_search_title)
+    val dividerHeight = maxOf(
+        sectionDividerHeight(appsTitle),
+        sectionDividerHeight(contactsTitle),
+        sectionDividerHeight(webSearchTitle),
+    )
 
     // Скоростная ветка: первый кадр — только шапка с полем. Композиция скелетонов, сетки
     // и рядов контактов стоила Redmi худшим кадрам старта 150 мс [layout+draw]; после двух
@@ -326,14 +336,15 @@ fun SearchScreen(
                 available = maxHeight,
                 hasApps = hasApps,
                 hasSuggestions = hasSuggestions,
+                dividerHeight = dividerHeight,
             )
             val webHeight = if (hasSuggestions) {
-                SectionDividerHeight + ROW_HEIGHT * rows.webRows
+                dividerHeight + ROW_HEIGHT * rows.webRows
             } else {
                 0.dp
             }
             val localHeight = maxHeight - webHeight
-            val singleAppsHeight = SectionDividerHeight + AppsRowHeight
+            val singleAppsHeight = dividerHeight + AppsRowHeight
             val targetAppsHeight = when {
                 !hasContacts -> localHeight
                 rows.appRows == 1 -> minOf(singleAppsHeight, localHeight)
@@ -354,7 +365,7 @@ fun SearchScreen(
                             .height(targetAppsHeight)
                             .testTag("apps-section"),
                     ) {
-                        SectionDivider(stringResource(R.string.apps_title))
+                        SectionDivider(appsTitle, height = dividerHeight)
                         if (loadingApps) {
                             AppsSkeleton(
                                 rows = rows.appRows,
@@ -397,7 +408,7 @@ fun SearchScreen(
                                 .height(targetContactsHeight)
                                 .testTag("contacts-section"),
                         ) {
-                            SectionDivider(stringResource(R.string.contacts_title))
+                            SectionDivider(contactsTitle, height = dividerHeight)
                             if (loadingContacts) {
                                 ContactsSkeleton(modifier = Modifier.fillMaxSize())
                             } else {
@@ -431,7 +442,7 @@ fun SearchScreen(
 
                 if (hasSuggestions) {
                     Column(modifier = Modifier.height(webHeight).testTag("web-section")) {
-                        SectionDivider(stringResource(R.string.web_search_title))
+                        SectionDivider(webSearchTitle, height = dividerHeight)
                         WebSuggestionsSection(
                             suggestions = state.suggestions,
                             rows = rows.webRows,
@@ -612,11 +623,23 @@ private fun SearchBar(
 }
 
 @Composable
-internal fun SectionDivider(title: String) {
+internal fun sectionDividerHeight(title: String): Dp {
+    val textMeasurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.titleSmall
+    val density = LocalDensity.current
+    return remember(title, style, density, textMeasurer) {
+        val textHeight = textMeasurer.measure(title, style).size.height
+        maxOf(SectionDividerHeight, with(density) { textHeight.toDp() })
+    }
+}
+
+@Composable
+internal fun SectionDivider(title: String, height: Dp? = null) {
+    val dividerHeight = height ?: sectionDividerHeight(title)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = SectionDividerHeight),
+            .height(dividerHeight),
         contentAlignment = Alignment.CenterStart,
     ) {
         HorizontalDivider(

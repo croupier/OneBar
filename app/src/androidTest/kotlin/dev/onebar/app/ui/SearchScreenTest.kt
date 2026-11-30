@@ -3,11 +3,14 @@ package dev.onebar.app.ui
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -41,6 +44,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -120,6 +124,11 @@ class SearchScreenTest {
     private fun nodeBounds(tag: String, useUnmergedTree: Boolean = false): Rect =
         ui.onNodeWithTag(tag, useUnmergedTree = useUnmergedTree).fetchSemanticsNode().boundsInRoot
 
+    private fun nodeBottom(tag: String, useUnmergedTree: Boolean = false): Float {
+        val node = ui.onNodeWithTag(tag, useUnmergedTree = useUnmergedTree).fetchSemanticsNode()
+        return node.positionInRoot.y + node.size.height
+    }
+
     private fun show(
         apps: FakeApps = FakeApps(),
         contacts: FakeContacts = FakeContacts(),
@@ -132,19 +141,28 @@ class SearchScreenTest {
         onExit: () -> Unit = {},
         onWebSearch: (WebEngine, String) -> Unit = { _, _ -> },
         updates: UpdateChecker = NoUpdates,
+        fontScale: Float? = null,
     ): SearchViewModel {
         val viewModel = SearchViewModel(apps, contacts, suggestions, history, favorites)
         ui.setContent {
-            SearchScreen(
-                viewModel = viewModel,
-                keyboardStartup = keyboardStartup,
-                settingsReturnCount = settingsReturnCount?.value ?: 0,
-                onOpenSettings = onOpenSettings,
-                onExit = onExit,
-                onWebSearch = onWebSearch,
-                onCallEntry = {},
-                updates = updates,
-            )
+            val density = LocalDensity.current
+            val content: @Composable () -> Unit = {
+                SearchScreen(
+                    viewModel = viewModel,
+                    keyboardStartup = keyboardStartup,
+                    settingsReturnCount = settingsReturnCount?.value ?: 0,
+                    onOpenSettings = onOpenSettings,
+                    onExit = onExit,
+                    onWebSearch = onWebSearch,
+                    onCallEntry = {},
+                    updates = updates,
+                )
+            }
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale ?: density.fontScale),
+            ) {
+                content()
+            }
         }
         return viewModel
     }
@@ -627,7 +645,11 @@ class SearchScreenTest {
         ui.waitUntilAtLeastOneExists(hasTestTag("apps-strip"), TIMEOUT)
         ui.waitUntilAtLeastOneExists(hasText("Ann"), TIMEOUT)
 
-        val expected = (SectionDividerHeight + AppsRowHeight).value * context.resources.displayMetrics.density
+        val density = context.resources.displayMetrics.density
+        val titleHeight = ui.onNodeWithText(str(R.string.apps_title))
+            .fetchSemanticsNode().boundsInRoot.height
+        val dividerHeight = maxOf(SectionDividerHeight.value * density, titleHeight)
+        val expected = dividerHeight + AppsRowHeight.value * density
         val appsBounds = nodeBounds("apps-section")
         val contactsBounds = nodeBounds("contacts-section")
         assertEquals(expected, appsBounds.height, 2f)
@@ -1037,6 +1059,43 @@ class SearchScreenTest {
         assertEquals(
             TextRange("кофе в зёрнах".length),
             field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange],
+        )
+    }
+
+    @Test
+    fun `веб_подсказки_не_обрезаются_при_увеличенном_тексте`() {
+        val suggestions = listOf("maps", "maps one", "maps two")
+        show(
+            apps = FakeApps(known = listOf(app("com.maps", "Maps"))),
+            suggestions = FakeSuggestions(replies = mapOf("map" to suggestions)),
+            fontScale = 1.5f,
+        )
+        val field = ui.onNode(hasSetTextAction())
+
+        field.performTextInput("map")
+        ui.waitUntilAtLeastOneExists(hasText("maps"), TIMEOUT)
+
+        val keyboardListBounds = nodeBounds("web-suggestions")
+        assertTrue(
+            "keyboard row=${nodeBottom("swipe-row-web:maps")} list=${keyboardListBounds.bottom}",
+            nodeBottom("swipe-row-web:maps") <= keyboardListBounds.bottom + 1f,
+        )
+        assertTrue(
+            "keyboard action=${nodeBottom("swipe-action-google-web:maps")} list=${keyboardListBounds.bottom}",
+            nodeBottom("swipe-action-google-web:maps") <= keyboardListBounds.bottom + 1f,
+        )
+
+        field.performImeAction()
+        ui.waitUntilAtLeastOneExists(hasText("maps two"), TIMEOUT)
+
+        val listBounds = nodeBounds("web-suggestions")
+        assertTrue(
+            "row=${nodeBottom("swipe-row-web:maps two")} list=${listBounds.bottom}",
+            nodeBottom("swipe-row-web:maps two") <= listBounds.bottom + 1f,
+        )
+        assertTrue(
+            "action=${nodeBottom("swipe-action-google-web:maps two")} list=${listBounds.bottom}",
+            nodeBottom("swipe-action-google-web:maps two") <= listBounds.bottom + 1f,
         )
     }
 
