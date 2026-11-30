@@ -106,6 +106,7 @@ class SearchViewModel(
     private var appsJob: Job? = null
     private var contactsJob: Job? = null
     private var suggestionsJob: Job? = null
+    private var queryJob: Job? = null
     @Volatile private var appsGeneration: Long = 0L
     private val contactsMutex = Mutex()
     @Volatile private var contactsGeneration: Long = 0L
@@ -193,9 +194,15 @@ class SearchViewModel(
         val trimmed = raw.trim()
         _state.update { it.copy(query = raw) }
         if (!startupDecided) return
-        loadApps(trimmed)
-        loadContacts()
-        loadSuggestions(trimmed)
+        // Скоростная ветка: символ сразу виден только в поле, а три репозитория на каждый
+        // keystroke дают полноценный кадр перерисовки всего экрана. 80 мс глаз не замечает.
+        queryJob?.cancel()
+        queryJob = viewModelScope.launch {
+            delay(QUERY_COALESCE_MS)
+            loadApps(trimmed)
+            loadContacts()
+            loadSuggestions(trimmed)
+        }
     }
 
     /** Обход PackageManager занимает сотни миллисекунд, поэтому вне главного потока. */
@@ -515,7 +522,7 @@ class SearchViewModel(
         val generation = ++contactsGeneration
         contactsJob = viewModelScope.launch(io) {
             try {
-                if (trimmed.isNotEmpty()) delay(DEBOUNCE_MS)
+                // Скоростная ветка: внутренний дебаунс убран — ввод уже схлопнут в QUERY_COALESCE_MS.
                 // ContentResolver.query блокирует поток и не реагирует на отмену. Mutex не даёт
                 // следующему запросу стартовать одновременно, а generation отсекает даже A→B→A.
                 contactsMutex.withLock {
@@ -733,7 +740,6 @@ class SearchViewModel(
         }
         suggestionsJob = viewModelScope.launch {
             _state.update { it.copy(suggestions = webRows(it.queries, emptyList(), it.query)) }
-            delay(DEBOUNCE_MS)
             val found = try {
                 suggestions.suggest(trimmed, Locale.getDefault().language).distinct()
             } catch (error: CancellationException) {
@@ -779,5 +785,8 @@ class SearchViewModel(
         const val CONTACT_SEARCH_CANDIDATES = 100
         const val MIN_SUGGEST_QUERY_LENGTH = 3
         const val DEBOUNCE_MS = 200L
+        // Скоростная ветка: единое окно на весь ввод. Раньше у контактов и подсказок был свой
+        // дебаунс по 200 мс поверх мгновенного поиска приложений — три волна на каждое нажатие.
+        const val QUERY_COALESCE_MS = 120L
     }
 }

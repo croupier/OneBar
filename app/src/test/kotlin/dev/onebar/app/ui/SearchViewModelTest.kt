@@ -608,9 +608,10 @@ class SearchViewModelTest {
                 replies = mapOf("коф" to listOf("кофе", "кофе молотый", "кофе"))
             )
         )
+        advanceUntilIdle()
         vm.onQueryChange("коф")
 
-        advanceTimeBy(199)
+        advanceTimeBy(119)
         runCurrent()
         assertTrue(vm.state.value.suggestions.isEmpty())
 
@@ -627,7 +628,7 @@ class SearchViewModelTest {
         contacts.searched.clear()
 
         vm.onQueryChange("ann")
-        advanceTimeBy(199)
+        advanceTimeBy(119)
         runCurrent()
         assertTrue(contacts.searched.isEmpty())
 
@@ -660,6 +661,7 @@ class SearchViewModelTest {
             replies = mapOf("коф" to listOf("кофе"), "кофев" to listOf("кофе в зёрнах"))
         )
         val vm = viewModel(suggestions = suggestions)
+        advanceUntilIdle()
 
         vm.onQueryChange("коф")
         advanceTimeBy(100)
