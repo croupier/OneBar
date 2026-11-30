@@ -27,6 +27,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        PerfStats.attach(window)
         enableEdgeToEdge()
         val appearanceStore = (application as OneBarApplication).appearanceStore
         if (appearanceStore.requiresLanguageSelection) {
@@ -69,5 +70,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        PerfStats.detach()
+        super.onDestroy()
     }
 }
