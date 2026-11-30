@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -262,6 +263,16 @@ fun SearchScreen(
     val favoritesBlank =
         state.favoritesMode && state.favApps.isEmpty() && state.favContactKeys.isEmpty()
 
+    // Скоростная ветка: первый кадр — только шапка с полем. Композиция скелетонов, сетки
+    // и рядов контактов стоила Redmi худшим кадрам старта 150 мс [layout+draw]; после двух
+    // withFrameNanos секции включаются обычным реконпозитированием, а тяжёлые кадры делятся на порции.
+    var sectionsVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        withFrameNanos { }
+        sectionsVisible = true
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -302,6 +313,7 @@ fun SearchScreen(
         )
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
+          if (sectionsVisible) {
             val loadingApps = state.appsLoading && state.query.isBlank() &&
                 (state.startupLoading || !state.favoritesMode)
             val loadingContacts = state.contactsLoading && state.query.isBlank() &&
@@ -428,6 +440,7 @@ fun SearchScreen(
                     }
                 }
             }
+          }
         }
         SnackbarHost(
             hostState = snackbarHostState,
